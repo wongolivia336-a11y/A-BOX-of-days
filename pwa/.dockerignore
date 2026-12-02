@@ -1,0 +1,7 @@
+data
+.env
+.env.*
+node_modules
+.browser-*
+browser-check.png
+login-check.png

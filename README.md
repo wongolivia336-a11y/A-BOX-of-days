@@ -1,11 +1,12 @@
 # 一盒日子 · A Box of Days
 
-A small, hand-drawn chocolate calendar prototype. V5 presents the interactive app inside a responsive phone model with a Dynamic Island that follows date selection, wrapper progress, reveal, and mood saving. It builds on V4's illustrated wrapper peel and continuous chocolate-texture slider.
+手绘巧克力日历。PWA 版本提供邮箱账号、真实日期、可持久保存的记录，以及离线编辑和恢复同步。
 
-## Files
+## 项目
 
-- `index.html`, `styles.css`, `app.js`, `assets/`: editable V5 web source.
-- `A_Box_of_Days_Naive_V5_Preview.html`: self-contained offline preview with artwork embedded.
-- `A_Box_of_Days_Naive_V4_Preview.html`: previous iteration, retained for comparison.
+- [PWA 应用与后端](pwa/README.md)：本机启动、安装与 HTTPS 部署说明。
+- `index.html`, `styles.css`, `app.js`, `assets/`：V5 原型源码。
+- `A_Box_of_Days_Naive_V5_Preview.html`：V5 单文件预览。
+- `A_Box_of_Days_Naive_V4_Preview.html`：V4 单文件预览。
 
-Open the V5 standalone preview in a browser, or serve this repository root to run the source version.
+PWA 的服务需要 Node 24 与持久化数据库。公网访问、邮箱验证和跨设备同步需要按 PWA 文档配置 HTTPS 主机和邮件服务。

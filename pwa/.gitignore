@@ -1,0 +1,10 @@
+data/
+.env
+.env.*
+!.env.example
+*.sqlite
+*.sqlite-*
+node_modules/
+.browser-*/
+browser-check.png
+login-check.png
