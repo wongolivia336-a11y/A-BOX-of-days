@@ -29,6 +29,8 @@ function validateState(state) {
       typeof r.mood === 'string' && r.mood.length <= 40 && typeof r.note === 'string' && r.note.length <= 600 &&
       typeof r.favorite === 'boolean')) return false;
   return goals.every(([id,g]) => /^[a-zA-Z0-9_-]{8,80}$/.test(id) && isObject(g) &&
+    (g.paper===undefined ? g.revealed===undefined :
+      (g.active && ['rose','clover','sky'].includes(g.paper) && typeof g.revealed==='boolean')) &&
     typeof g.active === 'boolean' && typeof g.title === 'string' && g.title.length <= 45 &&
     typeof g.reward === 'string' && g.reward.length > 0 && g.reward.length <= 55 &&
     typeof g.createdAt === 'string' && g.createdAt.length <= 35 &&
@@ -102,7 +104,7 @@ export function createApp({ dbPath, production = false, origin = '', mailKey = '
     let decoded;
     try { decoded = decodeURIComponent(pathname); } catch { return json(res,400,{error:'地址无效'}); }
     if (decoded === '/') decoded = '/index.html';
-    const allowed = ['/index.html','/styles.css','/app.js','/ritual.js','/data.js','/manifest.webmanifest','/sw.js'];
+    const allowed = ['/index.html','/styles.css','/app.js','/ritual.js','/paper.js','/data.js','/manifest.webmanifest','/sw.js'];
     if (!allowed.includes(decoded) && !/^\/(assets|icons)\/[a-zA-Z0-9_.-]+$/.test(decoded)) return json(res,404,{error:'没有找到页面'});
     const path = join(PUBLIC,decoded.slice(1));
     try {

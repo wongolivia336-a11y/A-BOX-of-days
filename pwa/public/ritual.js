@@ -151,124 +151,118 @@
     return controller;
   }
 
-  // Each fold has a front and a lining. Keep the bonbon stationary under
-  // the seam until the paper clears it. Coordinates are in a 320 × 242 scene.
-  const tones=[
-    ['#f7c6c1','#e397a2','#aa4857'],
-    ['#e9daef','#c4aed8','#755286'],
-    ['#ece9bc','#c4cd8b','#667136']
-  ];
-  function foilScene(index, chocolate) {
-    const [light,mid,ink]=tones[index%3];
-    return `<span class="paper-scene" aria-hidden="true" style="--tissue:${light};--print:${ink}">
-      <svg viewBox="0 0 320 242" class="paper-back">
-        <defs>
-          <linearGradient id="lining" x2=".36" y2="1">
-            <stop stop-color="#ad774a"/><stop offset=".14" stop-color="#fff3bc"/>
-            <stop offset=".38" stop-color="#e4b665"/><stop offset=".65" stop-color="#ffe8a1"/>
-            <stop offset=".86" stop-color="#fff3cc"/><stop offset="1" stop-color="#c98d4c"/>
-          </linearGradient>
-          <linearGradient id="rosePaper" x2=".22" y2="1">
-            <stop stop-color="${ink}"/><stop offset=".09" stop-color="${mid}"/>
-            <stop offset=".29" stop-color="${light}"/><stop offset=".65" stop-color="${light}"/>
-            <stop offset=".9" stop-color="${mid}"/><stop offset="1" stop-color="${ink}"/>
-          </linearGradient>
-          <linearGradient id="turn" x2="0" y2="1">
-            <stop stop-color="#9a5a27"/><stop offset=".15" stop-color="#ffeaab"/>
-            <stop offset=".42" stop-color="#fff9ed"/><stop offset=".7" stop-color="#eed09a"/>
-            <stop offset="1" stop-color="#be834c"/>
-          </linearGradient>
-          <pattern id="lattice" patternUnits="userSpaceOnUse" width="35" height="32">
-            <path d="M0 16 17.5 0 35 16 17.5 32Z" fill="none" stroke="${ink}" stroke-width=".7" opacity=".35"/>
-            <path d="M17.5 9Q18 16 23 16Q18 16 17.5 23Q17 16 12 16Q17 16 17.5 9" fill="#fff7cb"/>
-            <circle r="2.2" fill="${ink}"/>
-          </pattern>
-        </defs>
-        <g class="liner">
-          <path d="M20 28 73 30 99 25 151 31 204 26 253 32 299 28 293 68 300 103 292 154 297 211 245 208 213 216 160 210 104 215 70 207 22 211 29 168 21 137 28 91Z" fill="url(#lining)" stroke="#bd8959"/>
-          <path d="M20 28 107 88 99 25 160 93 253 32 214 85 299 28 244 120 297 211 202 155 213 216 158 151 104 215 102 156 22 211 76 109Z" fill="#fff5d2" opacity=".58"/>
-          <path d="M35 48 98 95 28 91 78 119 29 168 110 146 70 207 158 156 245 208 215 156 292 154 227 123 293 68 206 95 204 26 154 91 73 30Z" fill="none" stroke="#ba803d" opacity=".56"/>
-        </g>
-      </svg>
+
+  function foilScene(index,chocolate) {
+    return `<span class="paper-scene" aria-hidden="true" data-paper="${index%3}">
+      <canvas class="paper-back"></canvas>
       <span class="bonbon-core">${chocolate}</span>
-      <svg viewBox="0 0 320 242" class="paper-front">
-        <defs>
-          <g id="pleat">
-            <path d="M53 55 91 61 123 97 119 143 87 182 53 187 59 177 51 169 59 161 51 153 59 145 51 137 59 129 51 121 59 113 51 105 59 97 51 89 59 81 51 73 59 65Z" fill="url(#rosePaper)" stroke="${ink}" stroke-width=".9"/>
-            <path d="M67 61 69 178M72 63 73 176M76 62 77 176" fill="none" stroke="${ink}" opacity=".44"/>
-            <path d="M81 61 118 99 85 79 115 121 82 154 116 142 85 180 93 136Z" fill="${ink}" opacity=".43"/>
-            <path d="M58 82 103 99 56 92M58 152 103 135 54 160M59 113 110 122 59 127" fill="#fff8e1" opacity=".6"/>
-          </g>
-        </defs>
-        <use class="wing-left" href="#pleat"/><use class="wing-right" href="#pleat"/>
-        <g class="lower-fold">
-          <path d="M77 180 77 77Q112 116 162 108T243 77L243 181Q195 193 154 187T77 180Z" fill="url(#rosePaper)" stroke="${ink}"/>
-          <path d="M78 180 78 78Q112 116 162 108T242 78L242 180Q165 193 78 180Z" fill="url(#lattice)"/>
-          <path d="M78 178 105 143 81 164M242 179 220 136 241 159M82 180 101 183 130 170" fill="${ink}" opacity=".5"/>
-          <path d="M79 83Q155 157 242 82L242 96Q168 173 79 96Z" fill="url(#turn)"/>
-        </g>
-        <path class="lower-lining" fill="url(#turn)" stroke="#ae7542" stroke-width=".8"/>
-        <path class="seam-shadow" fill="#54212e" opacity=".27"/>
-        <path class="upper-fold" fill="url(#rosePaper)" stroke="${ink}"/>
-        <path class="upper-pattern" fill="url(#lattice)"/>
-        <path class="crease" fill="${ink}" opacity=".36"/>
-        <path class="rolled-edge" fill="url(#turn)" stroke="#ad763a" stroke-width=".75"/>
-        <g class="wax-seal">
-          <circle cy="3" r="30" fill="#763232" opacity=".21"/>
-          <circle r="30" fill="${ink}" stroke="#ffe29c" stroke-width="2"/>
-          <circle r="25" fill="none" stroke="#ffe7ab" stroke-dasharray="1 3" stroke-width="2"/>
-          <path fill="url(#lining)" d="M0 -10C-8 -28 -27 -9 -10 0C-28 9 -7 26 0 10C9 27 27 7 10 0C27 -9 8 -27 0 -10Z"/>
-          <path d="M-2 1Q3 15 11 18" stroke="#fae3a0" stroke-width="1.6" fill="none"/>
-          <circle r="3" fill="${ink}"/>
-        </g>
-      </svg>
-      <span class="shimmers">${['✧','✦','✧','✦','✦'].map(s=>`<i>${s}</i>`).join('')}</span>
+      <canvas class="paper-front"></canvas>
+      <span class="shimmers"><i>✧</i><i>✦</i><i>✧</i><i>✦</i><i>✦</i></span>
     </span>`;
   }
-  function foil(handle, {opened, progress, finish}) {
-    const find=name=>handle.querySelector('.'+name);
-    const liner=find('liner'),core=find('bonbon-core'),left=find('wing-left'),right=find('wing-right');
-    const lower=find('lower-fold'),under=find('lower-lining'),upper=find('upper-fold'),pattern=find('upper-pattern');
-    const seal=find('wax-seal'),roll=find('rolled-edge'),crease=find('crease'),shade=find('seam-shadow');
-    const stars=find('shimmers');
-    function paint(p,bend) {
-      const tension=curve(0,.19,p), peel=curve(.075,.69,p), loose=curve(.25,.88,p);
-      const a=curve(.12,.78,p), b=curve(.22,.87,p), lag=curve(.32,.91,p);
-      const x=160+bend*(1-peel)+10*Math.sin(peel*Math.PI);
-      const y=148-13*tension-100*peel;
-      const corner=76-25*a;
-      const lift=54-25*a;
-      const curl=10+12*Math.sin(peel*Math.PI);
-      const border=`M${corner} ${lift} Q153 ${lift+6} ${320-corner} ${lift} L${320-corner} ${lift+23-10*peel}`;
-      const seam=`Q${x+53} ${y-10} ${x} ${y} Q${x-39} ${y-1} ${corner} ${lift+24-10*peel}`;
-      const face=`${border} ${seam}Z`;
-      upper.setAttribute('d',face);
-      pattern.setAttribute('d',face);
-      shade.setAttribute('d',face);
-      shade.setAttribute('transform',`translate(0 ${4+curl*.22})`);
-      shade.style.opacity=.24*(1-peel);
-      const crimp=`M${corner+1} ${lift}l26 10 -20 12 14 -12Z M${320-corner-1} ${lift}l-31 9 23 8 -12 -9Z`;
-      crease.setAttribute('d',crimp);
-      roll.setAttribute('d',`M${320-corner} ${lift+23-10*peel} ${seam} Q${x-39} ${y-1-curl} ${x} ${y-curl} Q${x+53} ${y-10-curl} ${320-corner} ${lift+23-10*peel}Z`);
-      seal.setAttribute('transform',`translate(${x} ${y-14+peel*9}) rotate(${bend*.9+peel*19}) scale(${1-.52*peel} ${1-.75*peel})`);
-      seal.style.opacity=1-curve(.3,.73,p);
-      left.setAttribute('transform',`translate(${-42*b} ${3*b}) rotate(${-6*b} 80 121)`);
-      right.setAttribute('transform',`translate(${320+41*lag} ${-3*lag}) scale(-1 1) rotate(${-9*lag} 80 121)`);
-      lower.setAttribute('transform',`translate(160 ${184+24*loose}) scale(${1+.31*loose} ${1-.82*loose}) translate(-160 -184)`);
-      const edge=184+24*loose-19*loose;
-      under.setAttribute('d',`M${77-26*loose} ${edge}Q120 ${edge-19} 161 ${edge-8}T${243+26*loose} ${edge} Q197 ${edge+15} 148 ${edge+5}T${77-26*loose} ${edge}Z`);
-      under.style.opacity=curve(.53,.88,p);
-      liner.setAttribute('transform',`translate(160 121) scale(${.64+.36*a} ${.61+.39*loose}) translate(-160 -121)`);
-      const rise=curve(.4,.94,p);
-      core.style.transform=`translate3d(-50%,${-50-6*Math.sin(rise*Math.PI)}%,0) rotate(${(1-rise)*-9}deg) scale(${.74+.26*rise+.05*Math.sin(rise*Math.PI)})`;
-      core.style.opacity=curve(.09,.31,p);
-      stars.style.opacity=curve(.62,.96,p);
-      stars.style.transform=`scale(${.53+.47*rise})`;
-      progress(p);
+  function foil(handle,{opened,progress,finish}){
+    const draw=window.PaperWrap.create(handle,Number(handle.firstElementChild.dataset.paper));
+    if(opened){draw(1,0);return null}
+    let position=0,velocity=0,target=0,bend=0,wrist=0,frame=0,last=0,grip=null;
+    let auto=null,ignoreClick=false,dead=false;
+    const events=new AbortController();
+    const on=(type,fn)=>handle.addEventListener(type,fn,{signal:events.signal});
+    function schedule(){
+      if(!frame && !dead){last=performance.now();frame=requestAnimationFrame(tick)}
     }
-    if(opened) {paint(1,0);return null}
-    return pull(handle,{paint,travel:()=>Math.max(108,Math.min(154,handle.clientHeight*.62)),
-      milliseconds:680,complete:value=>{if(value)finish()}});
+    function tick(now){
+      if(dead || !handle.isConnected)return;
+      const dt=Math.min(.045,Math.max(.001,(now-last)*.001));last=now;
+      const previous=position;
+      if(reduced()){
+        position=target;velocity=bend=0;auto=null;
+      }else if(auto){
+        // Preserve an initial tactile pause and spend the most time at the seam.
+        const t=clamp((now-auto.start)/auto.duration);
+        position=auto.from+(auto.to-auto.from)*(.5-.5*Math.cos(t*Math.PI));
+        velocity=(position-previous)/dt;
+        if(t>=1){position=auto.to;velocity=0;auto=null}
+      }else{
+        // Exact response of a critically damped spring. Grabbing an already
+        // moving fold carries both its displacement and velocity into the drag.
+        const rate=grip?80:target?14.5:20;
+        const dx=position-target,b=velocity+rate*dx,e=Math.exp(-rate*dt);
+        position=clamp(target+(dx+b*dt)*e);
+        velocity=(velocity-rate*b*dt)*e;
+      }
+      bend+=(wrist-bend)*(1-Math.exp(-dt*26));
+      const still=!auto && Math.abs(position-target)<.0015 && Math.abs(velocity)<.028 && Math.abs(wrist-bend)<.11;
+      if(still){position=target;bend=wrist;velocity=0}
+      const flutter=reduced()?0:Math.min(1.8,Math.max(-1.8,velocity))*Math.sin(Math.PI*position);
+      draw(position,bend,flutter);
+      progress(position);
+      if(!still){frame=requestAnimationFrame(tick);return}
+      frame=0;
+      if(!grip && position===1)finish();
+    }
+    function drop(){
+      const previous=grip;grip=null;wrist=0;
+      if(previous && handle.hasPointerCapture(previous.id))handle.releasePointerCapture(previous.id);
+      handle.classList.remove('held');
+    }
+    function settle(to,programmatic=true){
+      if(dead || (auto && auto.to===to))return;
+      drop();target=to;
+      auto=programmatic && !reduced()?{start:performance.now(),duration:Math.max(180,(to?1000:560)*Math.abs(to-position)),from:position,to}:null;
+      if(!auto)velocity=Math.max(-3,Math.min(3,velocity));
+      schedule();
+    }
+    on('pointerdown',e=>{
+      if(!e.isPrimary || e.button!==0 || grip)return;
+      ignoreClick=false;auto=null;
+      const travel=Math.max(110,Math.min(173,handle.clientHeight*.61));
+      grip={id:e.pointerId,x:e.clientX,y:e.clientY,lastY:e.clientY,time:e.timeStamp,speed:0,start:position,tilt:bend,moved:false,travel};
+      target=position;
+      handle.setPointerCapture(e.pointerId);handle.classList.add('held');
+    });
+    function sample(e){
+      const dx=e.clientX-grip.x,dy=grip.y-e.clientY;
+      const dt=e.timeStamp-grip.time;
+      if(dt>0 && (e.clientY!==grip.lastY || dt>60)){
+        grip.speed=dt>90?0:grip.speed*.4+.6*((grip.lastY-e.clientY)/dt);
+        grip.lastY=e.clientY;grip.time=e.timeStamp;
+      }
+      if(Math.hypot(dx,dy)>4)grip.moved=true;
+      if(!grip.moved)return;
+      const raw=grip.start+dy/grip.travel;
+      target=clamp(raw);
+      wrist=22*Math.tanh((dx*.46+grip.tilt)/22);
+      schedule();
+    }
+    on('pointermove',e=>{if(e.pointerId===grip?.id)sample(e)});
+    on('pointerup',e=>{
+      if(e.pointerId!==grip?.id)return;
+      sample(e);
+      const {moved,speed}=grip;
+      drop();
+      if(!moved)return;
+      ignoreClick=true;
+      settle((target>=.48 && speed>-.5)||(target>.17 && speed>.55)?1:0,false);
+    });
+    const cancel=e=>{
+      if(e.pointerId!==grip?.id)return;
+      ignoreClick=true;settle(0,false);
+    };
+    on('pointercancel',cancel);
+    on('lostpointercapture',cancel);
+    on('click',e=>{
+      e.stopPropagation();
+      if(!ignoreClick || !e.detail)settle(1);
+      ignoreClick=false;
+    });
+    draw(0,0);
+    return {
+      settle,
+      rewind(){
+        position=1;draw(1,0);settle(0);
+      },
+      dispose(){dead=true;events.abort();cancelAnimationFrame(frame);drop()}
+    };
   }
   window.BoxRitual={animate,enter,lid,foilScene,foil};
 })();

@@ -1,3 +1,17 @@
+# 给未来的巧克力
+
+新版回到 V5 的轻彩铅和留白。轮廓用深浅不一的细线刻画，纸纹保留在糖纸和巧克力表面。日子没有到的时候，格子里是粉、绿、蓝三色细格纹。题签和纸条用相同颜色的蝴蝶结和纸胶带呼应。
+
+- `public/assets/pencil-bonbons.webp` 是用内置图像生成工具制作的十二颗巧克力插画，按四列三行排版，同一颗巧克力用于盒历、拆纸和回味。
+- `pencil-box.webp`、`tea-time.webp`、`silk-ribbon.webp` 和 `clover-cloud.webp` 来自已有的小猫、盒盖和两侧手绘素材，压缩为透明 WebP。
+- `public/paper.js` 用 Canvas 2D 在巧克力前后绘制金色衬纸、折边、锯齿压纹和四叶草封口。上下折边各分为 24 条，逐帧投影，拖动时根据角度计算露出的背面和高光。手势和松手后的回弹由 `public/ritual.js` 控制。
+
+## 巧克力插画的最终提示词
+
+Use case: illustration-story, art assets for a delicate colored pencil advent calendar. A clean die-cut sprite sheet on TRANSPARENT background, landscape 4:3. Exactly twelve tiny different chocolate pralines, top view. Perfect rectangular grid, FOUR columns and THREE rows, evenly spaced. Each bonbon centered in its own invisible square with 14 percent generous padding all around, fully isolated and the same relative size. There must be space between them. Soft Japanese zakka stationery mood. Delicate waxy COLORED PENCIL on creamy white drawing paper, soft feathered edges with darker pencil lines here and there, lovely fine hatching, tiny white flecks, hand drawn crayon highlights, airy, cute, tender. Very clear and readable rounded silhouettes like tiny stickers without borders. Light warm milk chocolate, delicate pink, cream, pale pistachio, periwinkle. EACH is clearly a piece of chocolate with slightly darker cocoa sides, one tiny iconic topping. Row 1: a square of milk chocolate with piped ivory four-leaf clover, a round ivory bonbon with a pale pink icing bow, a scalloped milk chocolate with pale diagonal icing stripes, a little pink heart with sugar dots. Row 2: pistachio square with white bell flowers, smiling dark cocoa cat head bonbon with whiskers, a round white daisy praline with a yellow center and milk chocolate edge, a small shell-shaped caramel chocolate. Row 3: little square bonbon decorated with a pastel blue checkerboard in icing, pink strawberry truffle with red dots, dark chocolate heart with a tiny butter-yellow star, a milk chocolate square with a piped twig and ivory leaves. No text, no frame, no grid lines, no floating items or loose crumbs, no packaging or papers, no cast shadows, no realism or 3d graphics. NOT painterly thick paint, keep thin soft colored-pencil texture.
+
+---
+
 # 花园版插画与印刷质感
 
 这版取材于两张参考画中花朵与毛发的边缘处理。猫的轮廓融入花瓣，眼线、鼻尖和封口的细节保持清楚。下面的词可用于后续选图与沟通。

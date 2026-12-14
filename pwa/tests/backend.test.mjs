@@ -26,6 +26,14 @@ test('accounts, persistence, isolation and revision conflicts', async t => {
     const a = await register('a@example.test'), b = await register('b@example.test');
     assert.equal((await request('/api/state')).status,401);
     const stateA = {opened:{'2026-12-02':true},records:{'2026-12-02':{flavor:'milk',softness:55,mood:'轻快',note:'第一条',favorite:true}},goals:{}};
+    const letter={active:true,title:'明天的礼物',date:'2027-01-01',reward:'去看山吧',createdAt:'2026-12-31T12:00:00Z',paper:'sky',revealed:false};
+    for (const invalid of [{paper:'unknown'},{active:false,date:''},{revealed:'false'},{revealed:undefined},{paper:undefined}]) {
+      const state={...stateA,goals:{letter01:{...letter,...invalid}}};
+      const res=await request('/api/state',{method:'PUT',cookie:a,body:{revision:0,state}});
+      assert.equal(res.status,400,'invalid paper or reveal status');
+    }
+    stateA.goals.letter01=letter;
+    stateA.goals.ordinary={active:false,title:'',date:'',reward:'吃点甜的',createdAt:letter.createdAt};
     const updated = await request('/api/state',{method:'PUT',cookie:a,body:{revision:0,state:stateA}});
     assert.equal(updated.status,200);
     assert.equal((await updated.json()).revision,1);

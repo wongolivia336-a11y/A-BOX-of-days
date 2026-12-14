@@ -4,7 +4,7 @@ import { writeFile } from 'node:fs/promises';
 import { DatabaseSync } from 'node:sqlite';
 import { join } from 'node:path';
 import { createStore } from '../server/store.mjs';
-const endpoint='http://127.0.0.1:4183';
+const endpoint='http://127.0.0.1:'+Number(process.env.BOX_TEST_PORT || 4183);
 const targets=await (await fetch('http://127.0.0.1:9223/json/list')).json();
 const target=targets.find(item=>item.type==='page'&&item.url===endpoint+'/');
 if(!target)throw new Error('Local browser page not found');
@@ -15,6 +15,18 @@ const call=(method,params={})=>new Promise((resolve,reject)=>{const next=++id;pe
 const evaluate=async expression=>{const out=await call('Runtime.evaluate',{expression,awaitPromise:true,returnByValue:true});if(out.exceptionDetails)throw new Error(out.exceptionDetails.exception?.description||out.exceptionDetails.text);return out.result.value};
 const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 const until=async(expression,label)=>{for(let i=0;i<60;i++){if(await evaluate(expression))return;await wait(250)}throw new Error('Timed out: '+label)};
+// The reload command can return while the old page is still accessible.
+async function reload(ignoreCache=false){
+  const loaded=new Promise((resolve,reject)=>{
+    const timeout=setTimeout(()=>{socket.removeEventListener('message',receive);reject(Error('Reload timed out'))},15000);
+    function receive(event){
+      if(JSON.parse(event.data).method!=='Page.loadEventFired')return;
+      clearTimeout(timeout);socket.removeEventListener('message',receive);resolve();
+    }
+    socket.addEventListener('message',receive);
+  });
+  await Promise.all([call('Page.reload',{ignoreCache}),loaded]);
+}
 const email='codex-smoke-'+Date.now()+'@example.test';
 const otherEmail='other-'+email;
 const verifyEmail='verify-'+email;
@@ -22,13 +34,14 @@ let extraTargetId;
 try {
   await call('Runtime.enable');await call('Network.enable');
   await call('Network.emulateNetworkConditions',{offline:false,latency:0,downloadThroughput:-1,uploadThroughput:-1});
-  await call('Page.reload',{ignoreCache:true});
+  await call('Page.enable');
+  await reload(true);
   await until('!!document.querySelector("[data-auth-mode=register]")','register link');
   await evaluate(`document.querySelector('[data-auth-mode=register]').click();document.querySelector('[name=email]').value=${JSON.stringify(email)};document.querySelector('[name=password]').value='local-test-password';document.querySelector('[name=confirmPassword]').value='local-test-password';document.querySelector('#authForm').requestSubmit();`);
   await until('document.querySelector("#accountScreen").hidden','registration');
   await until('document.querySelector("#accountButton").dataset.status==="synced"','initial sync');
-  await until(`(async()=>{const worker=(await navigator.serviceWorker.getRegistration())?.active;if(!worker)return false;return await new Promise(resolve=>{const channel=new MessageChannel(),timer=setTimeout(()=>resolve(false),500);channel.port1.onmessage=e=>{clearTimeout(timer);resolve(e.data==='box-days-shell-v9')};worker.postMessage('BOX_VERSION',[channel.port2])})})()`,'current service worker');
-  await call('Page.reload',{ignoreCache:false});
+  await until(`(async()=>{const worker=(await navigator.serviceWorker.getRegistration())?.active;if(!worker)return false;return await new Promise(resolve=>{const channel=new MessageChannel(),timer=setTimeout(()=>resolve(false),500);channel.port1.onmessage=e=>{clearTimeout(timer);resolve(e.data==='box-days-shell-v10')};worker.postMessage('BOX_VERSION',[channel.port2])})})()`,'current service worker');
+  await reload();
   await until('document.querySelector("#accountButton").dataset.status==="synced"','current app after worker update');
   assert.equal(await evaluate('document.querySelector(".today-number strong").textContent'),String(new Date().getDate()));
   const second=await call('Target.createTarget',{url:endpoint+'/'});
@@ -97,11 +110,13 @@ try {
   await evaluate(`document.querySelector('#phoneAppScroll').scrollTo({top:99999,behavior:'instant'})`);await wait(300);
   const bounds=await evaluate(`(()=>{const a=document.querySelector('[data-goal-new]').getBoundingClientRect(),b=document.querySelector('.bottom-nav').getBoundingClientRect();return {buttonBottom:a.bottom,navTop:b.top}})()`);
   assert.ok(bounds.buttonBottom<=bounds.navTop,'new wish button must clear bottom navigation at bottom of scroll');
-  await call('Page.reload',{ignoreCache:false});
+  await reload();
   await until('document.querySelector("#accountButton").dataset.status==="synced"','reload and sync');
   await evaluate(`document.querySelector('[data-nav=anticipation]').click()`);
   await until('document.querySelectorAll(".wish-paper").length===2','wishes after reload');
-  await evaluate(`document.querySelector('[data-nav=calendar]').click();document.querySelector('.box-lid').click()`);
+  await evaluate(`document.querySelector('[data-nav=calendar]').click();document.querySelector('.lid-switch').click()`);
+  await until(`!document.querySelector('.box-lid').inert`,'lid closes');
+  await evaluate(`document.querySelector('.box-lid').click()`);
   await until(`!document.querySelector('.tray').inert`,'lid opens');
   await evaluate(`document.querySelector('.date-button.today').click()`);
   await wait(550);
@@ -128,20 +143,20 @@ try {
   await evaluate(`document.querySelector('[data-nav=anticipation]').click()`);
   await addWish('离线写下的愿望');
   await until('document.querySelector("#accountButton").dataset.status==="offline"','offline save');
-  await call('Page.reload',{ignoreCache:false});
+  await reload();
   await until('document.querySelector("#accountButton").dataset.status==="offline"','offline restart');
   await evaluate(`document.querySelector('[data-nav=anticipation]').click()`);
   await until('document.querySelectorAll(".wish-paper").length===3','offline wish after restart');
   await call('Network.emulateNetworkConditions',{offline:false,latency:0,downloadThroughput:-1,uploadThroughput:-1});
   await until('document.querySelector("#accountButton").dataset.status==="synced"','reconnected sync');
-  await call('Page.reload',{ignoreCache:false});
+  await reload();
   await until('document.querySelector("#accountButton").dataset.status==="synced"','reload after reconnect');
   await evaluate(`document.querySelector('[data-nav=anticipation]').click()`);
   await until('document.querySelectorAll(".wish-paper").length===3','offline wish persisted');
   await until('!!navigator.serviceWorker.controller','service worker controls the page');
   const cache=await evaluate(`(async()=>{const names=await caches.keys();const reqs=(await Promise.all(names.map(async n=>(await caches.open(n)).keys()))).flat();return {serviceWorker:!!navigator.serviceWorker.controller,apiEntries:reqs.filter(r=>new URL(r.url).pathname.startsWith('/api/')).length}})()`);
   assert.equal(cache.serviceWorker,true);assert.equal(cache.apiEntries,0);
-  assert.equal(await evaluate(`(async()=>{for(const name of ['garden-lid.webp','bonbons.webp','keepsakes.webp','paper-grain.webp'])if(!await caches.match('./assets/'+name))return false;return !!await caches.match('./ritual.js')})()`),true,'garden art and gesture code work offline');
+  assert.equal(await evaluate(`(async()=>{for(const name of ['pencil-box.webp','pencil-bonbons.webp','clover-cloud.webp','silk-ribbon.webp','tea-time.webp','paper-grain.webp'])if(!await caches.match('./assets/'+name))return false;return !!await caches.match('./ritual.js?v=10') && !!await caches.match('./paper.js?v=10')})()`),true,'pencil art and gesture code work offline');
   const shot=await call('Page.captureScreenshot',{format:'png'});
   await writeFile('browser-check.png',Buffer.from(shot.data,'base64'));
   await evaluate(`document.querySelector('[data-nav=calendar]').click();document.querySelector('.date-button.today').click();document.querySelector('[data-edit]').click();document.querySelector('#moodNote').value='账号 A 的未保存草稿'`);
@@ -152,7 +167,26 @@ try {
   assert.equal(await evaluate('document.querySelector("#overlayRoot").innerHTML'),'', 'old account editor must be cleared');
   await evaluate(`document.querySelector('[data-nav=memories]').click()`);
   assert.equal(await evaluate('document.querySelectorAll(".memory-entry").length'),0,'second account must not see first account records');
-  console.log(JSON.stringify({ok:true,wishes:3,records:1,offlineRecovery:true,serviceWorker:true,apiCacheEntries:cache.apiEntries,buttonBounds:bounds}));
+  await evaluate(`document.querySelector('[data-nav=calendar]').click()`);
+  const today=await evaluate('document.querySelector(".date-button.today").dataset.date');
+  await evaluate(`document.querySelector('.goal-note').click();document.querySelector('#goalTitle').value='明天见';document.querySelector('input[value=sky]').checked=true;document.querySelector('#goalReward').value='藏好这张纸条';document.querySelector('#goalForm').requestSubmit()`);
+  await until('!!document.querySelector(".goal-note[data-letter]") && document.querySelector("#accountButton").dataset.status==="synced"','future letter saved');
+  assert.match(await evaluate('document.querySelector(".goal-days").innerText'),/1\s*天/);
+  await evaluate(`document.querySelector('.goal-note').click()`);
+  await until('!!document.querySelector(".future-message")','sealed countdown');
+  assert.equal(await evaluate(`!!document.querySelector('[data-unwrap]') || document.body.innerText.includes('藏好这张纸条')`),false,'future letter cannot be opened early');
+  await evaluate(`document.querySelector('.waiting-title').click()`);
+  assert.equal(await evaluate('!!document.querySelector("#goalReward")'),false,'editing the label keeps the note hidden');
+  await evaluate(`document.querySelector('#goalDate').value=${JSON.stringify(today)};document.querySelector('#goalForm').requestSubmit()`);
+  await until('!!document.querySelector(".goal-note.ready")','letter becomes available');
+  await evaluate(`document.querySelector('.goal-note').click();document.querySelector('.foil-touch').click()`);
+  await until('!!document.querySelector(".gift-slip.sky") && document.querySelector("#accountButton").dataset.status==="synced"','letter reveal saved');
+  assert.match(await evaluate('document.querySelector(".gift-slip").innerText'),/藏好这张纸条/);
+  await reload();
+  await until('document.querySelector("#accountButton").dataset.status==="synced" && !!document.querySelector(".date-button.today")','letter reload');
+  await evaluate(`document.querySelector('.date-button.today').click()`);
+  assert.equal(await evaluate('!!document.querySelector(".gift-slip.sky")'),true,'opened letter can be read again');
+  console.log(JSON.stringify({ok:true,letters:true,wishes:3,records:1,offlineRecovery:true,serviceWorker:true,apiCacheEntries:cache.apiEntries,buttonBounds:bounds}));
 } finally {
   if(extraTargetId)await call('Target.closeTarget',{targetId:extraTargetId}).catch(()=>{});
   await evaluate(`if(window.__originalSetItem){Storage.prototype.setItem=window.__originalSetItem;delete window.__originalSetItem}`).catch(()=>{});

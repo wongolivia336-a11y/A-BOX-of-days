@@ -38,7 +38,7 @@
   let islandResetTimer=0;
   const ISLAND_MOOD_COLORS={'轻快':'#cce8a3','暖融融':'#f2c988','慢慢来':'#b9d5e5','有点苦':'#b99e92','亮晶晶':'#f3b9c6','说不清':'#d2c0e5'};
   function islandDate(key){return `${Number(key.slice(5,7))}月${Number(key.slice(8,10))}日`}
-  function setIsland(mode='idle',detail={}){if(!islandBtn)return;clearTimeout(islandResetTimer);islandResetTimer=0;const key=detail.key||overlay?.key,date=detail.date||(key?islandDate(key):''),progress=clamp(Number(detail.progress)||0),title=mode==='idle'?'一盒日子':mode==='day'?(date||'今天的小日子'):mode==='unwrap'?'正在拆开糖纸':mode==='revealed'?'巧克力揭开啦':'今天收好啦',subtitle=mode==='idle'?'慢慢打开今天':mode==='day'?(detail.subtitle||'里面藏着一颗巧克力'):mode==='unwrap'?`${Math.round(progress*100)}% · 轻轻拉开`:mode==='revealed'?'一份今天的小惊喜':(detail.subtitle||'已经放进回味');const previousMode=islandBtn.dataset.mode,previousTitle=islandTitle.textContent;islandBtn.dataset.mode=mode;islandTitle.textContent=title;islandSubtitle.textContent=subtitle;islandMark.textContent=mode==='saved'?'♡':mode==='unwrap'?'✧':'✿';islandMoodDot.style.setProperty('--island-mood',detail.color||ISLAND_MOOD_COLORS[draft?.mood]||'#f2d7a2');islandBtn.style.setProperty('--island-progress',String(progress));islandProgressFill.style.transform=`scaleX(${progress})`;islandMeter.setAttribute('aria-valuenow',String(Math.round(progress*100)));islandMeter.setAttribute('aria-hidden',String(mode!=='unwrap'));islandBtn.setAttribute('aria-label',`${title}，${mode==='unwrap'?'拆纸进行中':subtitle}`);if(islandAnnouncement&&((mode==='unwrap'&&previousMode!=='unwrap')||(mode!=='unwrap'&&(previousMode!==mode||previousTitle!==title))))islandAnnouncement.textContent=mode==='unwrap'?'正在拆开糖纸':`${title}，${subtitle}`;if(mode==='revealed')islandResetTimer=setTimeout(()=>setIsland('day',{key,date,subtitle:'今天的小惊喜已打开'}),1450);if(mode==='saved')islandResetTimer=setTimeout(()=>setIsland('idle'),1900)}
+  function setIsland(mode='idle',detail={}){if(!islandBtn)return;clearTimeout(islandResetTimer);islandResetTimer=0;const key=detail.key||overlay?.key,date=detail.date||(key?islandDate(key):''),progress=clamp(Number(detail.progress)||0),title=mode==='idle'?'一盒日子':mode==='day'?(date||'今天的小日子'):mode==='unwrap'?'正在拆开糖纸':mode==='revealed'?(overlay?.gift?'收到一封信':'巧克力揭开啦'):'今天收好啦',subtitle=mode==='idle'?'慢慢打开今天':mode==='day'?(detail.subtitle||'里面藏着一颗巧克力'):mode==='unwrap'?`${Math.round(progress*100)}% · 轻轻拉开`:mode==='revealed'?(overlay?.gift?'来自过去的自己':'一份今天的小惊喜'):(detail.subtitle||'已经放进回味');const previousMode=islandBtn.dataset.mode,previousTitle=islandTitle.textContent;islandBtn.dataset.mode=mode;islandTitle.textContent=title;islandSubtitle.textContent=subtitle;islandMark.textContent=mode==='saved'?'♡':mode==='unwrap'?'✧':'✿';islandMoodDot.style.setProperty('--island-mood',detail.color||ISLAND_MOOD_COLORS[draft?.mood]||'#f2d7a2');islandBtn.style.setProperty('--island-progress',String(progress));islandProgressFill.style.transform=`scaleX(${progress})`;islandMeter.setAttribute('aria-valuenow',String(Math.round(progress*100)));islandMeter.setAttribute('aria-hidden',String(mode!=='unwrap'));islandBtn.setAttribute('aria-label',`${title}，${mode==='unwrap'?'拆纸进行中':subtitle}`);if(islandAnnouncement&&((mode==='unwrap'&&previousMode!=='unwrap')||(mode!=='unwrap'&&(previousMode!==mode||previousTitle!==title))))islandAnnouncement.textContent=mode==='unwrap'?'正在拆开糖纸':`${title}，${subtitle}`;if(mode==='revealed')islandResetTimer=setTimeout(()=>setIsland('day',{key,date,subtitle:'今天的小惊喜已打开'}),1450);if(mode==='saved')islandResetTimer=setTimeout(()=>setIsland('idle'),1900)}
   function setSavedIsland(){const mood=draft?.mood||'';setIsland('saved',{key:overlay?.key,subtitle:mood?`心情：${mood}`:'这颗已经放进回味',color:ISLAND_MOOD_COLORS[mood]||'#d9c895'})}
   function save(){
     if(data.save(state))return true;
@@ -50,7 +50,7 @@
 
   const {animate, enter, lid, foilScene, foil}=window.BoxRitual;
   const nav=$('.bottom-nav'), sections=['calendar','anticipation','memories'];
-  let boxOpen=false,boxMotion=null,foilMotion=null,returnFocus=null;
+  let boxOpen=true,boxMotion=null,foilMotion=null,returnFocus=null;
   function choco(d,cls=''){
     const i=(d+11)%12;
     return `<span class="bonbon ${cls}" aria-hidden="true" style="background-position:${i%4*100/3}% ${Math.floor(i/4)*50}%"></span>`;
@@ -84,66 +84,112 @@
       };
     }
   }
+
+  const paperNames={rose:'草莓粉',clover:'四叶草',sky:'晴空蓝'};
+  const paperTones={rose:0,clover:1,sky:2};
+  const dayLabel=key=>key.slice(0,4)===TODAY.slice(0,4)?islandDate(key):key.slice(0,4)+'年'+islandDate(key);
+  const nextDay=()=>new Date(Date.parse(localDate()+'T00:00:00Z')+86400000).toISOString().slice(0,10);
+  function wishes(){
+    // Ready letters stay available until opened, including missed dates.
+    const rank=g=>g.paper&&!g.revealed&&g.date<=TODAY?0:g.active&&g.date>=TODAY&&!g.revealed?1:!g.active?2:3;
+    return Object.entries(state.goals).sort(([,a],[,b])=>rank(a)-rank(b)||
+      (rank(a)<2?a.date.localeCompare(b.date):0)||b.createdAt.localeCompare(a.createdAt));
+  }
+  function bow(tone='rose'){
+    return `<svg viewBox="0 0 54 46" aria-hidden="true" class="silk-bow ${esc(tone)}">
+      <path d="M25 20Q24 30 11 39L18 38L20 43Q29 28 28 20M28 19Q34 35 48 33L44 29L48 26Q37 28 30 17" />
+      <path d="M26 16C14 1 5 3 3 12C0 21 7 28 26 20Q42 28 49 16C57 2 41 0 28 15Z"/>
+      <path d="M26 18Q9 7 8 15Q8 21 26 18M29 18Q47 4 46 13Q44 19 29 18" fill="#fff9f4"/>
+      <path d="M24 14Q27 11 31 15L31 20Q28 24 24 21Z"/>
+      <path d="M9 8Q13 6 18 11M34 11Q39 6 43 6M24 25L19 34" fill="none" stroke="white" opacity=".8"/>
+    </svg>`;
+  }
+  function letterBar(items){
+    const first=items.find(([,g])=>g.paper&&!g.revealed)||items.find(([,g])=>g.active&&g.date>=TODAY&&!g.revealed);
+    if(!first)return `<button type="button" class="goal-note" data-seal="">${bow()}
+      <span class="goal-copy"><strong>给未来的自己，封一颗惊喜</strong><small>选个日子，写张小纸条</small></span><b>＋</b></button>`;
+    const [id,g]=first,ready=g.date<=TODAY;
+    return `<button type="button" class="goal-note ${ready?'ready':''}" ${g.paper?`data-letter="${esc(id)}"`:'data-nav="anticipation"'}>
+      ${bow(g.paper)}<span class="goal-copy"><small>${dayLabel(g.date)} · ${ready?(g.paper?'等你拆开':'就在今天'):'小小期待'}</small>
+      <strong>${esc(g.title)}</strong></span>
+      <span class="goal-days">${ready?(g.paper?'拆开 ↗':'查看 ↗'):`还有 <b>${until(g.date)}</b> 天`}</span></button>`;
+  }
   function calendar(){
-    const w=MONTHS[month],off=new Date(YEAR,month,1).getDay(),count=days(month);
-    const goal=Object.values(state.goals).sort((a,b)=>b.createdAt.localeCompare(a.createdAt))[0];
+    const off=new Date(YEAR,month,1).getDay(),count=days(month);
+    const items=wishes(),map=new Map();
+    for(const [,g] of items)if(g.paper&&!g.revealed&&!map.has(g.date))map.set(g.date,g);
     const cells=Array(off).fill('<span aria-hidden="true"></span>');
     let unwrapped=0;
     for(let d=1;d<=count;d++){
-      const key=dt(month,d),s=status(key),opened=!!state.opened[key],saved=!!state.records[key];
+      const key=dt(month,d),s=status(key),opened=!!state.opened[key],saved=!!state.records[key],gift=map.get(key);
       if(opened) unwrapped++;
-      const aria=`${month+1}月${d}日，${s==='future'?'尚未到来':opened?'已拆开':'可以拆开'}${saved?'，有记录':''}`;
-      cells.push(`<button type="button" class="date-button ${s} ${opened?'opened':''}" data-date="${key}" aria-label="${aria}">
-        <span class="date-number">${d}</span>${s==='future'?'<span class="tiny-foil" aria-hidden="true">✦</span>':choco(d)}
+      const aria=`${month+1}月${d}日，${s==='future'?'尚未到来':opened?'已拆开':'可以拆开'}${gift?'，有惊喜':''}${saved?'，有记录':''}`;
+      const art=gift?`<span class="tiny-foil present ${esc(gift.paper)}">${bow(gift.paper)}</span>`:
+        s==='future'?`<span class="tiny-foil ${['sky','rose','clover'][(month+d)%3]}">✧</span>`:choco(d);
+      cells.push(`<button type="button" class="date-button ${s} ${gift?'gift-day':opened?'opened':''}" data-date="${key}" aria-label="${aria}">
+        <span class="date-number">${d}</span>${art}
         ${saved?'<span class="date-heart" aria-hidden="true">♥</span>':''}</button>`);
     }
     const actual=new Date(),current=actual.getFullYear()*12+actual.getMonth(),viewed=YEAR*12+month;
     const key=viewed===current?TODAY:viewed<current?dt(month,Math.min(actual.getDate(),count)):dt(month,1);
-    const action=viewed===current?(state.opened[key]?'回看今天':'拆开今天'):viewed<current?'挑一颗尝尝':'看看第一颗';
-    const monthName=actual.toLocaleDateString('en-US',{month:'short'}).toUpperCase();
-    const caption=actual.toLocaleDateString('en-US',{weekday:'long'}).toUpperCase();
+    const action=viewed===current?(map.has(key)?'拆开今天的惊喜':state.opened[key]?'回看今天':'拆开今天这一颗'):viewed<current?'挑一颗尝尝':'给这天留惊喜';
+    const monthName=new Date(YEAR,month,1).toLocaleDateString('en-US',{month:'long'});
+    const caption=actual.toLocaleDateString('zh-CN',{weekday:'long'});
     return `<section class="calendar-page">
       <div class="day-greeting">
-        <div><span class="today-caption">${caption} &nbsp;·&nbsp; ${actual.toLocaleDateString('zh-CN',{weekday:'long'})}</span>
-        <h1>今天，<em>也有一颗甜。</em></h1></div>
-        <div class="today-number"><strong>${actual.getDate()}</strong><small>${monthName}.</small></div>
+        <div>
+          <div class="today-number"><span>${actual.getMonth()+1} 月</span> <strong>${actual.getDate()}</strong> 日 &nbsp; · &nbsp; ${caption}</div>
+          <h1>把日子过成<br><em>一盒巧克力。</em></h1>
+        </div>
+        <img class="day-cat" src="./assets/pencil-box.webp" alt="彩铅画的小猫捧着一整盒巧克力">
       </div>
+      ${letterBar(items)}
       <section class="chocolate-box ${boxOpen?'is-open':''}" aria-label="${YEAR}年${month+1}月的巧克力盒历">
-        <div class="case" style="--rows:${Math.max(5,Math.ceil((off+count)/7))}">
+        <div class="month-row">
+          <button type="button" data-months aria-label="选择月份">${month+1} 月 <i>${monthName}</i></button>
+          <div class="month-arrows"><button type="button" data-shift="-1" aria-label="上个月">‹</button>
+          ${current===viewed?'':'<button type="button" data-current>今天</button>'}
+          <button type="button" data-shift="1" aria-label="下个月">›</button></div>
+        </div>
+        <div class="case" style="--rows:${Math.ceil((off+count)/7)}">
           <div id="monthTray" class="tray" ${boxOpen?'':'inert'}>
             <div class="weekdays">${['日','一','二','三','四','五','六'].map(x=>`<span>${x}</span>`).join('')}</div>
             <div class="dates-grid">${cells.join('')}</div>
             <div class="tray-shade"></div>
           </div>
           <button class="box-lid" type="button" aria-label="打开${month+1}月的巧克力盒，可以向上拉或轻点" aria-controls="monthTray" ${boxOpen?'inert':''}>
-            <span class="lid-title">✴ &ensp; A Box of Days &ensp; ✴</span>
-            <img class="lid-art" src="./assets/garden-lid.webp" draggable="false" alt="花丛中睡着的灰紫小猫"/>
-            <span class="lid-pull"><i aria-hidden="true">⌃</i> 向上拉或轻点开盒</span>
+            <span class="lid-title">✧ &ensp; A Box of Days &ensp; ✧</span>
+            <img class="lid-art" src="./assets/tea-time.webp" draggable="false" alt="茶杯和小猫的巧克力盒"/>
+            <span class="lid-pull">轻点或向上拉开盒盖 ↑</span>
             <span class="lid-shine"></span>
           </button>
         </div>
-        <div class="month-row">
-          <button type="button" data-shift="-1" aria-label="上个月">‹</button>
-          <button type="button" data-months aria-label="选择月份">${pad(month+1)} 月 <b>·</b> ${esc(w[0])}</button>
-          <button type="button" data-shift="1" aria-label="下个月">›</button>
-        </div>
         <div class="case-actions">
-          <span class="opened-count">已拆 ${unwrapped} / ${count} 颗</span>
           <button type="button" class="lid-switch" aria-controls="monthTray" aria-expanded="${boxOpen}">${boxOpen?'合上盒盖':'打开盒盖'}</button>
-          <button type="button" class="daily-action" data-date="${key}">${action} <span aria-hidden="true">↗</span></button>
+          <span class="opened-count">已拆 ${unwrapped} 颗</span>
+          <button type="button" class="daily-action" data-date="${key}">${action} <span aria-hidden="true">✧</span></button>
         </div>
       </section>
-      <button class="goal-note" type="button" data-nav="anticipation">
-        <span class="vignette bouquet"></span>
-        <span class="goal-copy"><small>小小期待</small><strong>${esc(goal?(goal.active?goal.title:goal.reward):'给未来留一份小惊喜')}</strong></span>
-        <span class="goal-days">${goal?(goal.active?until(goal.date)+' 天':'随时'):'＋'}</span>
-      </button>
     </section>`;
   }
   function anticipation(){
-    const goals=Object.entries(state.goals).sort((a,b)=>b[1].createdAt.localeCompare(a[1].createdAt));
-    const cards=goals.map(([id,g])=>`<article class="wish-paper"><div class="wish-title">my little wish <span>✧</span></div><strong>${esc(g.active?g.title:'没有期限的小奖励')}</strong><div class="wish-remaining"><b>${g.active?until(g.date):'∞'}</b><span>${g.active?(g.date<TODAY?'已到日子':'天后'):'随时'}<small>${g.active?esc(g.date):'ANYTIME'}</small></span></div><div class="wish-reward">给自己的礼物：${esc(g.reward)}</div><button class="yellow-pencil-btn" type="button" data-goal-edit="${esc(id)}">编辑这份期待 ↗</button></article>`).join('');
-    return `<section class="inner-page"><div class="inner-kicker">02 &nbsp; / &nbsp; LITTLE WISHES</div><h1>在未来的某一天，<br/><i>留一点惊喜。</i></h1><p class="section-copy">给未来的自己，备一份随时能领取的小礼物。</p><div class="gift-illustration"><span class="vignette bouquet"></span></div><div class="wishes-list">${cards||'<p class="under-note">下一份期待，会是什么呢？</p>'}</div><button class="outline-pencil-btn" type="button" data-goal-new>＋ 留一份小小期待</button></section>`;
+    const cards=wishes().map(([id,g])=>{
+      const wrapped=g.paper&&!g.revealed,ready=g.active&&g.date<=TODAY;
+      const label=g.revealed?'已拆开':ready?(wrapped?'可以拆啦':'已到日子'):g.active?'天后':'随时';
+      return `<article class="wish-paper">
+        <div class="wish-title">${g.active?esc(g.date):'anytime'} ${g.paper?bow(g.paper):'✧'}</div>
+        <strong>${esc(g.active?g.title:'没有期限的小奖励')}</strong>
+        <div class="wish-remaining">${!g.active||!ready?`<b>${g.active?until(g.date):'∞'}</b>`:''}<span>${label}</span></div>
+        ${wrapped?'':`<div class="wish-reward">${esc(g.reward)}</div>`}
+        ${g.paper?`<button type="button" class="yellow-pencil-btn" data-letter="${esc(id)}">${g.revealed?'再读一次':ready?'拆开我的惊喜':'看看这一天'} ↗</button>`:''}
+        <button class="${g.paper?'gentle-link':'yellow-pencil-btn'}" type="button" data-goal-edit="${esc(id)}">${wrapped?'修改题签或日期':'编辑这份期待'}</button>
+      </article>`;
+    }).join('');
+    return `<section class="inner-page wishes-page"><div class="inner-kicker">02 &nbsp; / &nbsp; LITTLE WISHES</div>
+      <div class="wishes-head"><h1>在未来的某一天，<br/><i>留一点惊喜。</i></h1><span class="vignette bouquet"></span></div>
+      <button type="button" class="yellow-pencil-btn new-letter" data-seal="">＋ 给未来封一颗巧克力</button>
+      <div class="wishes-list">${cards||'<p class="under-note">到那一天，拆开糖纸，读到此刻写下的话。</p>'}</div>
+      <button class="outline-pencil-btn" type="button" data-goal-new>＋ 留一份随时可领的奖励</button></section>`;
   }
   function memories(){const entries=Object.entries(state.records).sort((a,b)=>b[0].localeCompare(a[0]));return `<section class="inner-page"><div class="inner-kicker">03 &nbsp; / &nbsp; LITTLE MEMORIES</div><h1>有些日子，<br/><i>值得回味。</i></h1><p class="section-copy">每一颗，都藏着那天的心情。</p><div class="memory-hero"><span class="vignette kitten"></span><div class="memory-count"><b>${entries.length}</b><span>颗小小的珍藏</span></div></div><div class="memory-list">${entries.map(([key,item])=>{const d=Number(key.slice(-2));return `<button type="button" class="memory-entry" data-date="${key}"><span class="memory-piece">${choco(d)}</span><span class="memory-words"><small>${Number(key.slice(5,7))}月 ${d}日 · ${key.slice(0,4)}</small><b>${esc(item.mood||'今天的一颗巧克力')}</b><span>${esc(item.note||`${FLAVORS[item.flavor]?.label||'牛奶'} · 夹心 ${Math.round(item.softness??55)}/100`)}</span></span><span class="entry-arrow">↗</span></button>`}).join('')||'<p class="under-note">盒子里还是空的，去挑一颗吧。</p>'}</div><button class="outline-pencil-btn" type="button" data-nav="calendar">再去打开一颗 ↗</button></section>`}
 
@@ -185,10 +231,146 @@
     }
   }
   function picker(){return `<div class="sheet-copy">一年有十二个不太一样的小世界。先挑喜欢的那盒，慢慢看。</div><div class="world-list">${MONTHS.map((w,i)=>`<button class="world-item" data-choose-month="${i}" type="button" aria-current="${i===month}"><span class="world-icon" style="--tint:${w[2]}">${choco(i+1)}</span><span><b>${pad(i+1)} · ${esc(w[0])}</b><small>${esc(w[1])}</small></span><em>↗</em></button>`).join('')}</div>`}
-  function future(){let [y,m,d]=overlay.key.split('-');return `<div class="future-message"><span class="vignette kitten"></span><div class="future-date">${Number(m)}月${Number(d)}日</div><h3>嘘，这颗还没到时间。</h3><p>未来已经被小心包好了。<br/>等那一天来了，再亲手打开它。</p><button class="yellow-pencil-btn" type="button" data-close>好，先留着它 ♡</button></div>`}
-  function openDay(key){
+
+  function future(){
+    const key=overlay.key,waiting=wishes().filter(([,g])=>g.paper&&g.date===key&&!g.revealed);
+    return `<div class="future-message">
+      ${waiting.length?bow(waiting[0][1].paper):'<span class="vignette kitten"></span>'}
+      <div class="future-date">${dayLabel(key)}</div><h3>还要等 ${until(key)} 天</h3>
+      ${waiting.map(([id,g])=>`<button type="button" class="waiting-title" data-goal-edit="${esc(id)}">${esc(g.title)} &nbsp; ↗</button>`).join('')}
+      <p>${waiting.length?'糖纸封好啦，到那天再来拆。':'这颗巧克力里，可以藏一张给自己的小纸条。'}</p>
+      <button class="yellow-pencil-btn" type="button" data-seal="${key}">${waiting.length?'再封一颗':'给这一天留惊喜'} ✧</button>
+      <button class="gentle-link" type="button" data-close>回盒历</button></div>`;
+  }
+  function sealFor(key){
+    const initial={active:true,title:'',date:key||nextDay(),reward:'',paper:'rose',revealed:false};
+    if(overlay){overlay={type:'goal',initial};draw()}
+    else show('goal',{initial});
+  }
+  function openDay(key,chosenId=null){
+    TODAY=localDate();
     if(page==='calendar'&&!boxOpen){boxOpen=true;render()}
-    if(status(key)==='future'){setIsland('day',{key,date:islandDate(key),subtitle:'再等等这颗小惊喜'});show('future',{key});return}const original=structuredClone(state.records[key]??null);draft=structuredClone(original||{flavor:'milk',softness:55,mood:'',note:'',favorite:false});setIsland('day',{key,date:islandDate(key),subtitle:state.opened[key]?'已经收好的甜':'里面藏着一颗巧克力'});show('day',{key,original,step:state.opened[key]?'revealed':'sealed'})}
+    if(key>TODAY){
+      setIsland('day',{key,subtitle:`再过 ${until(key)} 天`});
+      show('future',{key});
+      return;
+    }
+    const sameDay=wishes().filter(([,g])=>g.paper && g.date===key);
+    const [letterId,gift]=(chosenId?sameDay.find(([id])=>id===chosenId):sameDay.find(([,g])=>!g.revealed)||sameDay[0])||[];
+    const original=structuredClone(state.records[key]??null),opened=gift?gift.revealed:state.opened[key];
+    draft=structuredClone(original||{flavor:'milk',softness:55,mood:'',note:'',favorite:false});
+    setIsland('day',{key,subtitle:gift?gift.title:opened?'已经收好的甜':'里面藏着一颗巧克力'});
+    show('day',{key,original,letterId,gift:structuredClone(gift),step:opened?'revealed':'sealed'});
+  }
+  function goalBody(){
+    const g=overlay.initial,letter=!!g.paper,sealed=letter&&!g.revealed&&!!overlay.goalId;
+    return `<p class="sheet-copy">${letter?'题签写在糖纸外面，纸条留到拆开时读。':'给自己一份随时可以领取的小奖励。'}</p>
+      <form id="goalForm">
+        ${letter?'':`<label class="goal-check"><input id="goalActive" type="checkbox" ${g.active?'checked':''}/> 给这份期待设一个日期</label>`}
+        <div id="goalFields" ${g.active?'':'hidden'}>
+          <label class="field">${letter?'糖纸上的题签':'期待的事情'}<input id="goalTitle" type="text" maxlength="45" value="${esc(g.title)}" placeholder="比如，考完试的那天"/></label>
+          <label class="field">${letter?'哪天可以拆':'哪一天'}<input id="goalDate" type="date" ${letter?g.revealed?'readonly':`min="${g.date<TODAY?g.date:TODAY}" required`:''} value="${esc(g.date)}"/></label>
+        </div>
+        ${letter?`<fieldset class="paper-picker"><legend>挑一张糖纸</legend>${Object.entries(paperNames).map(([key,label])=>`
+          <label><input type="radio" name="paper" value="${key}" ${g.paper===key?'checked':''} /><span>${bow(key)}${label}</span></label>`).join('')}</fieldset>`:''}
+        ${sealed?'<p class="sealed-reward">纸条已封好，修改题签和日期不会拆开它。</p>':
+          `<label class="field">${letter?'写给那天的自己':'送给自己的奖励'}<textarea id="goalReward" maxlength="55" rows="3" placeholder="比如，今天早点回家，买一束最喜欢的花。">${esc(g.reward)}</textarea></label>`}
+        <button type="submit" class="yellow-pencil-btn">${overlay.goalId?'保存修改':letter?'封进巧克力盒 ✧':'收进口袋 ↗'}</button>
+        ${overlay.goalId?'<button type="button" class="gentle-link" data-goal-delete>删除这份期待</button>':''}</form>`;
+  }
+  function dayActions(revealed){
+    const {gift,key}=overlay;
+    const letter=gift?`<div class="letter-space">
+      ${revealed?`<div class="gift-slip ${esc(gift.paper)}" role="note"><span>♡ &nbsp; 给那天的我</span>
+        <p>${esc(gift.reward)}</p></div>`:`<div class="sealed-hint">${bow(gift.paper)}<span>糖纸里，藏着一封给你的信。</span></div>`}</div>`:'';
+    if(!revealed)return `${letter}<p class="tender-copy">捏住四叶草，轻轻向上拉</p>
+      <button type="button" class="yellow-pencil-btn" data-unwrap>${gift?'拆开我的惊喜':'拆开糖纸'} ✧</button>
+      <button type="button" class="gentle-link" data-close>等会儿再拆</button>`;
+    const next=wishes().find(([id,g])=>id!==overlay.letterId&&g.paper&&!g.revealed&&g.date===key);
+    return `${letter}<p class="tender-copy">${gift?'这一颗，是过去的你送来的。':`这一颗，留给${key===TODAY?'今天':islandDate(key)}的你。`}</p>
+      <button type="button" class="yellow-pencil-btn" data-edit>${overlay.original?'看看这天的记录':'调配这天的味道'} ↗</button>
+      <div class="secondary-actions">
+        <button type="button" class="gentle-link" data-replay>再拆一次</button>
+        ${next?`<button type="button" class="gentle-link" data-letter="${esc(next[0])}">拆下一颗惊喜</button>`:
+          overlay.original||gift?'<button type="button" class="gentle-link" data-close>放回盒子</button>':'<button type="button" class="gentle-link" data-favorite>♡ 只收藏</button>'}
+      </div>`;
+  }
+  // Keep the wrapper in place as a handwritten note replaces its hint.
+  function swapDayActions(revealed){
+    const sheet=root.querySelector('.sheet'),actions=sheet.querySelector('.day-actions');
+    const previous=sheet.offsetHeight;
+    actions.innerHTML=dayActions(revealed);
+    const offset=sheet.offsetHeight-previous;
+    if(offset)animate(sheet,[{transform:'translateY('+offset+'px)'},{transform:'none'}],360);
+    return actions;
+  }
+  function bindPaper(rewind=false){
+    const handle=root.querySelector('.foil-touch');
+    foilMotion?.dispose();
+    foilMotion=null;
+    if(!handle)return;
+    const current=overlay;
+    let returning=rewind,previous=1;
+    foilMotion=foil(handle,{opened:current.step==='revealed',progress:p=>{
+      if(returning && (p===0 || p>previous))returning=false;
+      previous=p;
+      if(!returning && current.step==='sealed')setIslandProgress(p);
+    },finish(){
+      if(overlay!==current || current.step!=='sealed')return;
+      const {key,gift,letterId}=current;
+      if(key>localDate() || gift && !sameValue(gift,state.goals[letterId])){
+        close(false,true);
+        notify('日期或纸条有变化，请重新选这颗巧克力。');
+        return;
+      }
+      // A day may be open already when a new letter arrives. Commit both
+      // changes together before revealing the message. A replay is read-only.
+      if(!state.opened[key] || (gift&&!gift.revealed)){
+        state.opened[key]=true;
+        if(gift)state.goals[letterId]={...gift,revealed:true};
+        if(!save()){
+          setIsland('day',{key});
+          draw();
+          return;
+        }
+        if(gift)gift.revealed=true;
+      }
+      current.step='revealed';
+      const advanceFocus=root.contains(document.activeElement);
+      foilMotion?.dispose();
+      foilMotion=null;
+      handle.disabled=true;
+      handle.removeAttribute('data-unwrap');
+      handle.setAttribute('aria-label','已拆开的巧克力');
+      handle.parentElement.classList.add('unsealed');
+      const actions=swapDayActions(true);
+      if(gift){
+        animate(actions.querySelector('.gift-slip'),[
+          {opacity:0,transform:'perspective(440px) translateY(-42px) rotateX(-74deg) scale(.84)'},
+          {opacity:1,transform:'perspective(440px) translateY(3px) rotateX(4deg)',offset:.76},
+          {opacity:1,transform:'none'}
+        ],650);
+      }else enter(actions);
+      animate(handle.querySelector('.bonbon-core .bonbon'),[
+        {transform:'scale(.98)'},{transform:'translateY(-3px) scale(1.05)',offset:.42},{transform:'none'}
+      ],360);
+      setIsland('revealed',{key});
+      if(advanceFocus)actions.querySelector('[data-edit]').focus({preventScroll:true});
+    }});
+    if(rewind)foilMotion.rewind();
+  }
+  function replay(){
+    overlay.step='sealed';
+    setIsland('day',{key:overlay.key,subtitle:overlay.gift?.title});
+    const handle=root.querySelector('.foil-touch');
+    handle.disabled=false;handle.setAttribute('data-unwrap','');
+    handle.setAttribute('aria-label','点击或向上轻拖揭开糖纸');
+    handle.parentElement.classList.remove('unsealed');
+    const actions=swapDayActions(false);
+    bindPaper(true);
+    enter(actions);
+    handle.focus({preventScroll:true});
+  }
   const clamp=(n,min=0,max=1)=>Math.max(min,Math.min(max,n));
   const mix=(a,b,t)=>{const x=parseInt(a.slice(1),16),y=parseInt(b.slice(1),16),c=[16,8,0].map(s=>Math.round(((x>>s)&255)*(1-t)+((y>>s)&255)*t).toString(16).padStart(2,'0'));return `#${c.join('')}`};
   const softness=n=>clamp(Number(n)/100);
@@ -201,67 +383,17 @@
       const d=Number(overlay.key.slice(-2)),revealed=overlay.step==='revealed';
       return `<div class="unwrap-canvas ${revealed?'unsealed':''}">
         <button type="button" class="foil-touch" ${revealed?'disabled':'data-unwrap'} aria-label="${revealed?'已拆开的巧克力':'点击或向上轻拖揭开糖纸'}">
-          ${foilScene(d,choco(d))}
+          ${foilScene(paperTones[overlay.gift?.paper]??d,choco(d))}
         </button>
       </div><div class="day-actions">${dayActions(revealed)}</div>`;
     }
       return `<div class="flavor-lab"><div class="mini-step">01 &nbsp; 选外壳口味 <span>喜欢哪一种都好</span></div><div class="flavor-buttons">${Object.entries(FLAVORS).map(([k,v])=>`<button type="button" class="flavor" data-flavor="${k}" aria-pressed="${draft.flavor===k}"><span class="flavor-visual" style="--choco-color:${v.swatch}"></span><span>${v.label}</span></button>`).join('')}</div><div class="material-stage"><span class="material-star">✧</span>${chocolateSvg()}<span class="material-caption">a little chocolate, just for you</span></div><div class="mini-step slider-label">02 &nbsp; 推一推夹心 </div><div class="slider-material"><input id="softness" type="range" min="0" max="100" step="any" value="${draft.softness}" aria-label="夹心质地：从硬脆哑光连续调整到柔软流心" aria-valuetext="硬脆至流心之间，当前 ${Math.round(draft.softness)}%" style="--value:${draft.softness}%;--material-color:${mix('#d8c69f','#efa0b2',softness(draft.softness))}"/></div><div class="slider-anchors"><span><i aria-hidden="true">✧</i> 硬脆 · 哑光</span><span>柔软 · 流心 <i aria-hidden="true">✧</i></span></div></div><div class="mini-step emotion-step">03 &nbsp; 今天更像哪种感觉？ <span>可选</span></div><div class="moods">${MOODS.map(x=>`<button type="button" data-mood="${x}" aria-pressed="${draft.mood===x}">${x}</button>`).join('')}</div><div class="mini-step emotion-step">04 &nbsp; 写给自己一句话 <span>可选</span></div><textarea id="moodNote" maxlength="80" placeholder="今天有什么想记住的小事吗？">${esc(draft.note)}</textarea><button type="button" class="yellow-pencil-btn save-entry" data-save>收进「回味」♡</button><button type="button" class="gentle-link" data-close>不写也没关系，回盒历</button>`
   }
-  function goalBody(){const g=overlay.initial;return `<p class="sheet-copy">留给未来的心意，也可以是一份随时想起的小奖励。</p><form id="goalForm"><label class="goal-check"><input id="goalActive" type="checkbox" ${g.active?'checked':''}/> 给这份期待设一个日期</label><div id="goalFields" ${g.active?'':'hidden'}><label class="field">期待的事情<input id="goalTitle" type="text" maxlength="45" value="${esc(g.title)}" placeholder="比如：去听一场演出"/></label><label class="field">哪一天<input id="goalDate" type="date" value="${esc(g.date)}"/></label></div><label class="field">送给自己的奖励<input id="goalReward" maxlength="55" value="${esc(g.reward)}" placeholder="比如：喜欢的晚餐"/></label><button type="submit" class="yellow-pencil-btn">写好啦，收进口袋 ↗</button>${overlay.goalId?'<button type="button" class="gentle-link" data-goal-delete>删除这份期待</button>':''}</form>`}
-
-  function dayActions(revealed){
-    if(!revealed)return `<p class="tender-copy">捏住花朵封口，轻轻向上拉。</p>
-      <button type="button" class="yellow-pencil-btn" data-unwrap>拆开糖纸 <span>✧</span></button>
-      <button type="button" class="gentle-link" data-close>等会儿再拆</button>`;
-    return `<p class="tender-copy">这一颗，留给${overlay.key===TODAY?'今天':islandDate(overlay.key)}的你。</p>
-      <button type="button" class="yellow-pencil-btn" data-edit>${overlay.original?'看看这天的记录':'调配这天的味道'} ↗</button>
-      <div class="secondary-actions">
-        <button type="button" class="gentle-link" data-replay>再拆一次</button>
-        ${overlay.original?'<button type="button" class="gentle-link" data-close>放回盒子</button>':'<button type="button" class="gentle-link" data-favorite>♡ 只收藏</button>'}
-      </div>`;
-  }
-  function bindPaper(){
-    const handle=root.querySelector('.foil-touch');
-    foilMotion?.dispose();
-    foilMotion=null;
-    if(!handle)return;
-    const current=overlay;
-    foilMotion=foil(handle,{opened:current.step==='revealed',progress:p=>{
-      if(current.step==='sealed')setIslandProgress(p);
-    },finish(){
-      if(overlay!==current || current.step!=='sealed')return;
-      // Replays never write to, or reset, a saved day.
-      if(!state.opened[current.key]){
-        state.opened[current.key]=true;
-        if(!save()){
-          setIsland('day',{key:current.key});
-          draw();
-          return;
-        }
-      }
-      current.step='revealed';
-      const advanceFocus=root.contains(document.activeElement);
-      foilMotion?.dispose();
-      foilMotion=null;
-      handle.disabled=true;
-      handle.removeAttribute('data-unwrap');
-      handle.setAttribute('aria-label','已拆开的巧克力');
-      handle.parentElement.classList.add('unsealed');
-      const actions=root.querySelector('.day-actions');
-      actions.innerHTML=dayActions(true);
-      enter(actions);
-      animate(handle.querySelector('.bonbon-core .bonbon'),[
-        {transform:'scale(.97)'},{transform:'translateY(-4px) scale(1.07)',offset:.42},{transform:'none'}
-      ],340);
-      setIsland('revealed',{key:current.key});
-      if(advanceFocus)actions.querySelector('[data-edit]').focus({preventScroll:true});
-    }});
-  }
   function draw(){
     if(!overlay)return;
     const editing=overlay.step==='editing';
-    const title=overlay.type==='months'?'十二个小世界':overlay.type==='goal'?'留一份小小期待':
-      overlay.type==='future'?'要再等等喔':editing?'调配这天的味道':`${islandDate(overlay.key)} 的巧克力`;
+    const title=overlay.type==='months'?'十二个小世界':overlay.type==='goal'?(overlay.initial.paper?'封一颗给未来的自己':'留一份小小期待'):
+      overlay.type==='future'?'还没到拆开的日子':editing?'调配这天的味道':overlay.gift?.title||`${islandDate(overlay.key)}的巧克力`;
     const body=overlay.type==='months'?picker():overlay.type==='goal'?goalBody():overlay.type==='future'?future():dayBody();
     const prev=root.querySelector('.sheet');
     if(!prev)root.innerHTML=`<div class="overlay-scrim" data-close></div>
@@ -272,6 +404,7 @@
     const sheet=root.querySelector('.sheet'),content=sheet.querySelector('.sheet-content');
     const oldHeight=prev?.offsetHeight;
     const oldTop=sheet.scrollTop;
+    sheet.classList.toggle('has-letter',!!overlay.gift&&!editing);
     sheet.dataset.view=editing?'editor':overlay.type;
     content.innerHTML=`<h2 id="sheetTitle" class="sheet-title">${esc(title)}</h2>${body}`;
     bindPaper();
@@ -285,7 +418,7 @@
   }
   function setIslandProgress(p){
     if(p<.005){
-      if(islandBtn.dataset.mode==='unwrap')setIsland('day',{key:overlay.key});
+      if(islandBtn.dataset.mode==='unwrap')setIsland('day',{key:overlay.key,subtitle:overlay.gift?.title});
       return;
     }
     if(islandBtn.dataset.mode!=='unwrap')setIsland('unwrap',{key:overlay.key,progress:p});
@@ -321,6 +454,18 @@
     if(btn.hasAttribute('data-close')){close();return}
     if(btn.hasAttribute('data-nav')){selectPage(btn.dataset.nav);return}
     if(btn.hasAttribute('data-months')){show('months');return}
+
+    if(btn.hasAttribute('data-current')){
+      const date=new Date();YEAR=date.getFullYear();month=date.getMonth();boxOpen=true;
+      render();enter(main.querySelector('.case'));return;
+    }
+    if(btn.hasAttribute('data-seal')){sealFor(btn.dataset.seal);return}
+    if(btn.hasAttribute('data-letter')){
+      const id=btn.dataset.letter,g=state.goals[id];
+      if(!g?.paper)return;
+      if(overlay)close(false,true);
+      openDay(g.date,id);return;
+    }
     if(btn.hasAttribute('data-shift')){
       month+=Number(btn.dataset.shift);
       if(month<0){month=11;YEAR--}else if(month>11){month=0;YEAR++}
@@ -330,7 +475,11 @@
     if(btn.hasAttribute('data-choose-month')){month=Number(btn.dataset.chooseMonth);close();selectPage('calendar');return}
     if(btn.hasAttribute('data-goal-edit')){
       const id=btn.dataset.goalEdit;
-      if(state.goals[id])show('goal',{goalId:id,initial:structuredClone(state.goals[id])});
+      if(state.goals[id]){
+        const details={goalId:id,initial:structuredClone(state.goals[id])};
+        if(overlay){overlay={type:'goal',...details};draw()}
+        else show('goal',details);
+      }
       return
     }
     if(btn.hasAttribute('data-goal-new')){show('goal',{initial:{active:false,title:'',date:'',reward:''}});return}
@@ -342,13 +491,7 @@
       return
     }
     if(btn.hasAttribute('data-unwrap')){foilMotion?.settle(1);return}
-    if(btn.hasAttribute('data-replay')){
-      overlay.step='sealed';
-      setIsland('day',{key:overlay.key});
-      draw();
-      root.querySelector('.foil-touch').focus({preventScroll:true});
-      return;
-    }
+    if(btn.hasAttribute('data-replay')){replay();return}
     if(btn.hasAttribute('data-edit')){overlay.step='editing';draw();return}
     if(btn.hasAttribute('data-favorite')){saveDay();return}
     if(btn.hasAttribute('data-flavor')){draft.flavor=btn.dataset.flavor;redrawCutaway();return}
@@ -386,16 +529,61 @@
   root.addEventListener('submit',e=>{
     if(e.target.id!=='goalForm')return;
     e.preventDefault();
-    const active=root.querySelector('#goalActive').checked,title=root.querySelector('#goalTitle').value.trim(),date=root.querySelector('#goalDate').value,reward=root.querySelector('#goalReward').value.trim();
-    if(active&&(!title||!date)){notify('写下期待的事情和日期吧');return}
-    if(!reward){notify('写一份给自己的小奖励吧');return}
+
+    const g=overlay.initial,letter=!!g.paper;
+    const active=letter || root.querySelector('#goalActive').checked;
+    const title=root.querySelector('#goalTitle').value.trim(),date=root.querySelector('#goalDate').value;
+    const reward=root.querySelector('#goalReward')?.value.trim()??g.reward;
+    if(active&&(!title||!date)){notify('写下题签和日期吧');return}
+    if(letter && date<localDate() && (!overlay.goalId||date!==g.date)){
+      notify('请选择今天或之后的日期。');return;
+    }
+    if(!reward){notify(letter?'在纸条上写一句话吧':'写一份给自己的小奖励吧');return}
     const id=overlay.goalId||crypto.randomUUID();
-    const original=overlay.goalId?structuredClone(overlay.initial):null;
-    const proposed={active,title:active?title:'',date:active?date:'',reward,createdAt:overlay.initial.createdAt||new Date().toISOString()};
-    tryEdit('goals',id,original,proposed,()=>{state.goals[id]=structuredClone(proposed);if(!save())return;close();selectPage('anticipation');notify('小小期待已收好 ✧')});
+    const original=overlay.goalId?structuredClone(g):null;
+    const proposed={active,title:active?title:'',date:active?date:'',reward,createdAt:g.createdAt||new Date().toISOString()};
+    if(letter){
+      proposed.paper=new FormData(e.target).get('paper');
+      proposed.revealed=g.revealed;
+    }
+    tryEdit('goals',id,original,proposed,()=>{
+      state.goals[id]=structuredClone(proposed);
+      if(!save())return;
+      close();
+      if(!letter || page!=='calendar')selectPage('anticipation');
+      if(letter && page==='calendar'){
+        const destination=main.querySelector(`[data-date="${date}"] .present`)||main.querySelector('.goal-note .silk-bow');
+        animate(destination,[{transform:'translateY(-24px) scale(1.5)'},{transform:'translateY(3px) scale(.92)',offset:.72},{transform:'none'}],510);
+      }
+      notify(letter?(original?'已保存修改':`已封好，${dayLabel(date)}可以拆开`):'小小期待已收好 ✧');
+    });
   });
   islandBtn?.addEventListener('click',()=>{const expanded=islandBtn.classList.toggle('is-expanded');islandBtn.setAttribute('aria-expanded',String(expanded))});
   document.addEventListener('keydown',e=>{if(!accountScreen.hidden)return;if(e.key==='Escape'&&overlay){close();return}if(e.key==='Escape'&&islandBtn?.classList.contains('is-expanded')){islandBtn.classList.remove('is-expanded');islandBtn.setAttribute('aria-expanded','false')}});
+
+  function refreshDay(){
+    const today=localDate();
+    if(TODAY===today)return;
+    const following=YEAR===Number(TODAY.slice(0,4))&&month+1===Number(TODAY.slice(5,7));
+    TODAY=today;
+    if(following){
+      YEAR=Number(today.slice(0,4));month=Number(today.slice(5,7))-1;
+    }
+    if(!overlay)render();
+    else if(overlay.type==='future'){
+      const key=overlay.key;
+      if(key<=TODAY){
+        close(false,true);
+        if(accountScreen.hidden)openDay(key);
+      }else draw();
+    }
+  }
+  function midnight(){
+    const now=new Date(),next=new Date(now.getFullYear(),now.getMonth(),now.getDate()+1);
+    setTimeout(()=>{refreshDay();midnight()},next-now+120);
+  }
+  midnight();
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshDay()});
   // Account and network entry point
   const accountScreen=$('#accountScreen'),accountButton=$('#accountButton');
   let authMode='login',resetToken='',verifyToken='',mailOnly=false,installPrompt=null,displayedUserId=null;
@@ -414,7 +602,7 @@
     const title=mode==='register'?'创建你的小盒子':mode==='forgot'?'找回密码':mode==='verify'?'验证邮箱并设置密码':mode==='reset'?'设置新密码':'一盒日子';
     const description=mode==='register'?'每个小日子，都可以被好好收藏。':mode==='forgot'?'我们会把重设链接发到你的邮箱。':mode==='verify'?'请为这个邮箱设置最终登录密码。':mode==='reset'?'请为你的盒子设置新的密码。':'登录后，你的日子会在不同设备间同步。';
     const needsEmail=!['reset','verify'].includes(mode), needsPassword=mode!=='forgot', needsConfirm=['register','verify','reset'].includes(mode);
-    const art=mode==='login'||mode==='register'?'<div class="welcome-print"><img src="./assets/garden-lid.webp" alt="花丛里沉睡的小猫"/></div>':'';
+    const art=mode==='login'||mode==='register'?'<div class="welcome-print"><img src="./assets/pencil-box.webp" alt="猫咪和一盒巧克力"/></div>':'';
     screen(`${art}<div class="account-kicker">✴ &ensp; A BOX OF DAYS &ensp; ✴</div><h2>${title}</h2><p>${description}</p><form id="authForm" class="account-form">${needsEmail?'<label>邮箱<input name="email" type="email" autocomplete="email" required maxlength="254" /></label>':''}${needsPassword?`<label>密码<input name="password" type="password" autocomplete="${mode==='login'?'current-password':'new-password'}" minlength="8" maxlength="128" required /></label>`:''}${needsConfirm?'<label>再输入一次密码<input name="confirmPassword" type="password" autocomplete="new-password" minlength="8" maxlength="128" required /></label>':''}<div class="account-message" role="status">${esc(message)}</div><button class="yellow-pencil-btn" type="submit">${mode==='register'?'创建账号':mode==='forgot'?'发送重设链接':mode==='verify'?'验证并保存密码':mode==='reset'?'保存新密码':'登录我的盒子'} ↗</button></form><div class="account-links">${mailOnly?'<button type="button" data-reopen-app>返回盒子</button>':mode==='login'?'<button type="button" data-auth-mode="register">创建账号</button><button type="button" data-auth-mode="forgot">忘记密码？</button>':'<button type="button" data-auth-mode="login">回到登录</button>'}</div>`);
     const emailInput=accountScreen.querySelector('input[name=email]');
     if(emailInput && data.user?.email && mode==='login') emailInput.value=data.user.email;
@@ -432,7 +620,8 @@
   function describeValue(group,value){
     if(value==null)return '没有记录或已删除';
     if(group==='opened')return value?'已拆开':'未拆开';
-    if(group==='goals')return [value.active?value.title:'随时可领取',value.active?value.date:'',value.reward].filter(Boolean).join(' · ');
+    if(group==='goals')return [value.active?value.title:'随时可领取',value.date,
+      value.paper&&!value.revealed?'纸条已封好':value.reward].filter(Boolean).join(' · ');
     return [value.mood||'未选择心情',FLAVORS[value.flavor]?.label||value.flavor,'夹心 '+Math.round(value.softness??55),value.note||'没有文字'].join(' · ');
   }
   function editConflictView(item){
@@ -447,7 +636,7 @@
   }
   data.addEventListener('change',event=>{
     const nextUserId=event.detail.user?.id||null;
-    if(displayedUserId && displayedUserId!==nextUserId){pendingEditConflict=null;if(overlay)close(false,true);boxOpen=false;draft=null;page='calendar'}
+    if(displayedUserId && displayedUserId!==nextUserId){pendingEditConflict=null;if(overlay)close(false,true);boxOpen=true;draft=null;page='calendar'}
     const changed=displayedUserId!==nextUserId || !sameValue(state,event.detail.state);
     displayedUserId=nextUserId;
     state=event.detail.state;
@@ -457,7 +646,7 @@
   data.addEventListener('status',()=>updateAccountButton());
   data.addEventListener('warning',event=>notify(event.detail.message));
   data.addEventListener('auth-required',event=>{
-    if(!data.user){pendingEditConflict=null;if(overlay)close(false,true);boxOpen=false;draft=null;displayedUserId=null;page='calendar';state=window.BoxData.blank();render()}
+    if(!data.user){pendingEditConflict=null;if(overlay)close(false,true);boxOpen=true;draft=null;displayedUserId=null;page='calendar';state=window.BoxData.blank();render()}
     authView('login',event.detail.expired?'登录已过期；未同步的记录仍保存在本机。':event.detail.offline?'请联网后登录。':'');
   });
   data.addEventListener('conflict',event=>conflictView(event.detail.items));
@@ -506,7 +695,6 @@
   });
   window.addEventListener('beforeinstallprompt',event=>{event.preventDefault();installPrompt=event});
   window.addEventListener('appinstalled',()=>{installPrompt=null});
-  document.addEventListener('visibilitychange',()=>{if(!document.hidden && TODAY!==localDate()){TODAY=localDate();if(!overlay)render()}});
   if('serviceWorker' in navigator && location.protocol!=='file:'){
     navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(registration=>registration.update()).catch(()=>{});
   }
