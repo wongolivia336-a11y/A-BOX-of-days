@@ -415,3 +415,63 @@ body{min-height:100svh;overflow-x:hidden;background:radial-gradient(ellipse at 2
  *,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
  .held .paper-scene{transform:none}
 }
+
+/* iPhone Home Screen preview. Its calendar uses the target month. */
+.wish-kicker{display:flex;gap:5px;justify-content:space-between;align-items:center;margin-bottom:14px}
+.wish-kicker .inner-kicker{letter-spacing:.1em;font-size:10px;margin:0}
+.widget-entry{color:#a45368;font-size:12px;display:inline-flex;align-items:center;gap:5px;min-height:40px;white-space:nowrap}
+.widget-entry svg{width:17px}
+.sheet[data-view=widget]{background:#fffefa;padding-inline:20px}
+.sheet[data-view=widget] .sheet-title{outline:none;font:25px/1.45 var(--script);text-align:left;margin:2px 0 15px}
+.widget-place{background:repeating-linear-gradient(90deg,#fff6fa70 0 11px,transparent 11px 22px),repeating-linear-gradient(#fff7ef70 0 11px,transparent 11px 22px),linear-gradient(128deg,#ffd2df,#e4dcff);border-radius:22px}
+.widget-wall{container-type:inline-size;display:flex;align-items:center;flex-direction:column;padding:22px 9px 13px;position:relative;isolation:isolate}
+.widget-wall:before,.widget-wall:after{position:absolute;color:#fffcf5;text-shadow:0 0 4px #de98a4aa;font:36px Georgia,serif;z-index:-1}
+.widget-wall:before{content:'✧';left:22px;top:44px}.widget-wall:after{content:'✴';right:23px;top:35%}
+.home-card{--accent:#b95170;--tint:#fee6eb;--circle:#bd5875;width:100%;height:49cqw;border-radius:6.8cqw;display:flex;align-items:stretch;position:relative;background:radial-gradient(ellipse at 0 100%,var(--tint),transparent 72%),#fffdf7;color:#573e3b;box-shadow:0 1px 2px #9870661a,0 6px 16px #78495522,inset 0 0 0 1px #ffffffba;text-align:left;padding:4.1cqw;isolation:isolate;letter-spacing:0}
+.home-card.clover{--accent:#55734d;--tint:#dceec9;--circle:#6e925f}
+.home-card.sky{--accent:#576fa1;--tint:#dfeaff;--circle:#637eac}
+.home-card:after{position:absolute;inset:1.6cqw;border:1px dashed color-mix(in srgb,var(--accent) 23%,transparent);border-radius:5.1cqw;content:'';pointer-events:none}
+.home-card.small{width:49cqw}
+.widget-info{display:flex;flex:1;flex-direction:column;min-width:0;position:relative;padding:1.3cqw .5cqw}
+.home-card.medium .widget-info{flex:0 0 44%;width:44%;margin-right:3cqw}
+.widget-event{font:600 4.6cqw/1.3 var(--script);letter-spacing:.04em;max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.widget-center{display:flex;align-items:center;flex:1;position:relative}
+.widget-count{display:grid;grid-template-columns:auto 1fr;align-items:baseline;gap:0 1cqw;line-height:1.05;color:var(--accent)}
+.widget-count small{font-size:3.4cqw}
+.widget-count small:first-child{grid-column:1/-1;font-size:3.1cqw}
+.widget-count b{font:italic 16cqw/.94 var(--book);letter-spacing:-.07em}
+.widget-count.many b{font-size:9cqw;letter-spacing:-.04em}
+.widget-count.many~.widget-candy{width:12cqw}
+.widget-center:has(.many) .widget-candy{opacity:.42;z-index:-1;bottom:0;top:auto}
+.widget-candy{position:absolute;width:17.5cqw;right:0;top:53%;transform:translateY(-50%) rotate(9deg)}
+.widget-candy .bonbon{width:100%;filter:drop-shadow(0 .8cqw .5cqw #864c4524)}
+.widget-candy .silk-bow{position:absolute;width:58%;top:-22%;right:0}
+.widget-now{font:600 5.3cqw/1 var(--script);color:var(--accent)}
+.widget-time{font:3.5cqw/1.22 var(--book);white-space:nowrap;color:#865d5b}
+.widget-month{flex:1;display:flex;flex-direction:column;text-align:center;margin-top:-.3cqw;padding-left:2.7cqw;border-left:1px dashed #e1c8c3;min-width:0}
+.widget-month strong{font-size:3.5cqw;color:var(--accent);line-height:1.15;text-align:left;margin-left:1cqw}
+.widget-grid{flex:1;display:grid;grid-template-columns:repeat(7,1fr);grid-template-rows:repeat(7,1fr);font:500 3.1cqw/1.1 -apple-system,BlinkMacSystemFont,Arial,sans-serif;justify-items:center;align-items:center}
+.widget-grid i{font:normal 2.65cqw/1 sans-serif;color:#a87873}
+.widget-grid span{display:grid;place-items:center;width:4.9cqw;height:4.9cqw;position:relative}
+.widget-grid .target{background:var(--circle);color:white;border-radius:50%;font-weight:600}
+.widget-grid .now{color:var(--accent);font-weight:700}
+.widget-grid .now:after{content:'';position:absolute;bottom:-.1cqw;background:currentColor;width:.9cqw;height:.9cqw;border-radius:50%}
+.widget-caption{margin:6px 0 11px;font-size:11px;color:#774d60;letter-spacing:.03em}
+.widget-sizes{background:#fffcff8f;display:flex;gap:2px;border-radius:20px;padding:3px}
+.widget-sizes button{border-radius:17px;padding:4px 22px;min-height:30px;font-size:12px}
+.widget-sizes [aria-pressed=true]{background:#fff;box-shadow:0 1px 5px #7544401a;color:var(--rose);font-weight:600}
+.widget-pref{margin:17px auto 0}
+.widget-pref label{display:block;font-size:13px;color:#775555;margin:0 0 6px}
+.widget-pref select{width:100%;display:block;min-width:0;font:16px/1.4 var(--script);padding:11px 10px;color:#684747;border-radius:13px;border:1px solid #ebd5d2;background:#fff}
+.widget-pref p{font-size:12px;line-height:1.65;padding:9px 1px;margin:0 0 6px;color:#845f60}
+.widget-pref .widget-tip{color:#8a6868;margin:4px 0 0}
+.on-iphone .phone-status-bar,.on-iphone .day-island,.on-iphone .site-aside,.on-iphone .stage-caption{display:none}
+.on-iphone .phone-screen{--top:calc(7px + env(safe-area-inset-top));--foot:calc(62px + max(9px,env(safe-area-inset-bottom)));border-radius:0;box-shadow:none}
+.on-iphone .phone-stage{padding:0}
+.on-iphone .phone-device{width:100%;max-width:none;height:100dvh;max-height:none;min-height:0;padding:0;border:none;border-radius:0;box-shadow:none}
+@media (max-width:355px){
+ .wish-kicker .inner-kicker{letter-spacing:.04em;font-size:9px}
+ .sheet[data-view=widget]{padding-inline:12px}
+}
+
+.on-iphone .account-entry:not([data-status]):after{display:none}

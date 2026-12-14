@@ -40,7 +40,7 @@ try {
   await evaluate(`document.querySelector('[data-auth-mode=register]').click();document.querySelector('[name=email]').value=${JSON.stringify(email)};document.querySelector('[name=password]').value='local-test-password';document.querySelector('[name=confirmPassword]').value='local-test-password';document.querySelector('#authForm').requestSubmit();`);
   await until('document.querySelector("#accountScreen").hidden','registration');
   await until('document.querySelector("#accountButton").dataset.status==="synced"','initial sync');
-  await until(`(async()=>{const worker=(await navigator.serviceWorker.getRegistration())?.active;if(!worker)return false;return await new Promise(resolve=>{const channel=new MessageChannel(),timer=setTimeout(()=>resolve(false),500);channel.port1.onmessage=e=>{clearTimeout(timer);resolve(e.data==='box-days-shell-v10')};worker.postMessage('BOX_VERSION',[channel.port2])})})()`,'current service worker');
+  await until(`(async()=>{const worker=(await navigator.serviceWorker.getRegistration())?.active;if(!worker)return false;return await new Promise(resolve=>{const channel=new MessageChannel(),timer=setTimeout(()=>resolve(false),500);channel.port1.onmessage=e=>{clearTimeout(timer);resolve(e.data==='box-days-shell-v11')};worker.postMessage('BOX_VERSION',[channel.port2])})})()`,'current service worker');
   await reload();
   await until('document.querySelector("#accountButton").dataset.status==="synced"','current app after worker update');
   assert.equal(await evaluate('document.querySelector(".today-number strong").textContent'),String(new Date().getDate()));
@@ -156,7 +156,7 @@ try {
   await until('!!navigator.serviceWorker.controller','service worker controls the page');
   const cache=await evaluate(`(async()=>{const names=await caches.keys();const reqs=(await Promise.all(names.map(async n=>(await caches.open(n)).keys()))).flat();return {serviceWorker:!!navigator.serviceWorker.controller,apiEntries:reqs.filter(r=>new URL(r.url).pathname.startsWith('/api/')).length}})()`);
   assert.equal(cache.serviceWorker,true);assert.equal(cache.apiEntries,0);
-  assert.equal(await evaluate(`(async()=>{for(const name of ['pencil-box.webp','pencil-bonbons.webp','clover-cloud.webp','silk-ribbon.webp','tea-time.webp','paper-grain.webp'])if(!await caches.match('./assets/'+name))return false;return !!await caches.match('./ritual.js?v=10') && !!await caches.match('./paper.js?v=10')})()`),true,'pencil art and gesture code work offline');
+  assert.equal(await evaluate(`(async()=>{for(const name of ['pencil-box.webp','pencil-bonbons.webp','clover-cloud.webp','silk-ribbon.webp','tea-time.webp','paper-grain.webp'])if(!await caches.match('./assets/'+name))return false;return !!await caches.match('./assets/widget.js?v=11') && !!await caches.match('./ritual.js?v=11') && !!await caches.match('./paper.js?v=11')})()`),true,'pencil art and gesture code work offline');
   const shot=await call('Page.captureScreenshot',{format:'png'});
   await writeFile('browser-check.png',Buffer.from(shot.data,'base64'));
   await evaluate(`document.querySelector('[data-nav=calendar]').click();document.querySelector('.date-button.today').click();document.querySelector('[data-edit]').click();document.querySelector('#moodNote').value='账号 A 的未保存草稿'`);
@@ -170,7 +170,16 @@ try {
   await evaluate(`document.querySelector('[data-nav=calendar]').click()`);
   const today=await evaluate('document.querySelector(".date-button.today").dataset.date');
   await evaluate(`document.querySelector('.goal-note').click();document.querySelector('#goalTitle').value='明天见';document.querySelector('input[value=sky]').checked=true;document.querySelector('#goalReward').value='藏好这张纸条';document.querySelector('#goalForm').requestSubmit()`);
+
   await until('!!document.querySelector(".goal-note[data-letter]") && document.querySelector("#accountButton").dataset.status==="synced"','future letter saved');
+  await evaluate(`document.querySelector('[data-nav=anticipation]').click();document.querySelector('[data-widget]').click()`);
+  assert.equal(await evaluate('document.querySelectorAll(".widget-grid .target").length'),1,'target date is marked');
+  await evaluate(`document.querySelector('[data-widget-size=small]').click()`);
+  assert.equal(await evaluate('!!document.querySelector(".home-card.small") && !document.querySelector(".widget-grid")'),true);
+  await evaluate(`document.querySelector('.home-card').click()`);
+  await until('!!document.querySelector(".future-message")','widget deep link to date');
+  await evaluate(`document.querySelector('.close-sheet').click()`);
+  await wait(220);
   assert.match(await evaluate('document.querySelector(".goal-days").innerText'),/1\s*天/);
   await evaluate(`document.querySelector('.goal-note').click()`);
   await until('!!document.querySelector(".future-message")','sealed countdown');

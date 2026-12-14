@@ -114,6 +114,40 @@
       <strong>${esc(g.title)}</strong></span>
       <span class="goal-days">${ready?(g.paper?'拆开 ↗':'查看 ↗'):`还有 <b>${until(g.date)}</b> 天`}</span></button>`;
   }
+  const home=window.BoxWidget.create({
+    today:localDate,goals:()=>state.goals,account:()=>data.user?.id,esc,choco,bow
+  });
+  function showWidget(){
+    setIsland('idle');
+    show('widget');
+    if(document.documentElement.dataset.widgetDemo){
+      const title=root.querySelector('#sheetTitle');
+      title.tabIndex=-1;title.focus({preventScroll:true});
+    }
+  }
+  function visitWidget(id){
+    if(overlay && (overlay.type==='goal'||overlay.step==='editing')){
+      notify('先收好正在写的内容，再打开这份期待。');return;
+    }
+    if(overlay)close(false,true);
+    const item=Object.hasOwn(state.goals,id)?state.goals[id]:null;
+    if(!item){
+      selectPage('anticipation');
+      if(!id)sealFor('');
+      else notify('这份期待有变化，请在这里重新选择。');
+      return;
+    }
+    if(item.paper){
+      YEAR=Number(item.date.slice(0,4));month=Number(item.date.slice(5,7))-1;
+      page='calendar';boxOpen=true;render();phoneAppScroll.scrollTop=0;
+      openDay(item.date,id);
+    }else{
+      selectPage('anticipation');
+      const card=[...main.querySelectorAll('[data-goal-edit]')].find(b=>b.dataset.goalEdit===id)?.closest('article');
+      card?.scrollIntoView({block:'center',behavior:reduced()?'instant':'smooth'});
+      animate(card,[{backgroundColor:'#ffefbb'},{backgroundColor:'#fffdfc'}],940);
+    }
+  }
   function calendar(){
     const off=new Date(YEAR,month,1).getDay(),count=days(month);
     const items=wishes(),map=new Map();
@@ -185,7 +219,7 @@
         <button class="${g.paper?'gentle-link':'yellow-pencil-btn'}" type="button" data-goal-edit="${esc(id)}">${wrapped?'修改题签或日期':'编辑这份期待'}</button>
       </article>`;
     }).join('');
-    return `<section class="inner-page wishes-page"><div class="inner-kicker">02 &nbsp; / &nbsp; LITTLE WISHES</div>
+    return `<section class="inner-page wishes-page"><div class="wish-kicker"><div class="inner-kicker">02 &nbsp; / &nbsp; LITTLE WISHES</div><button data-widget type="button" class="widget-entry"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.45" aria-hidden="true"><rect x="2" y="3" width="16" height="14" rx="4"/><path d="M2 8H18M8 8V17"/></svg>主屏幕小组件</button></div>
       <div class="wishes-head"><h1>在未来的某一天，<br/><i>留一点惊喜。</i></h1><span class="vignette bouquet"></span></div>
       <button type="button" class="yellow-pencil-btn new-letter" data-seal="">＋ 给未来封一颗巧克力</button>
       <div class="wishes-list">${cards||'<p class="under-note">到那一天，拆开糖纸，读到此刻写下的话。</p>'}</div>
@@ -392,9 +426,9 @@
   function draw(){
     if(!overlay)return;
     const editing=overlay.step==='editing';
-    const title=overlay.type==='months'?'十二个小世界':overlay.type==='goal'?(overlay.initial.paper?'封一颗给未来的自己':'留一份小小期待'):
+    const title=overlay.type==='widget'?'主屏幕小组件':overlay.type==='months'?'十二个小世界':overlay.type==='goal'?(overlay.initial.paper?'封一颗给未来的自己':'留一份小小期待'):
       overlay.type==='future'?'还没到拆开的日子':editing?'调配这天的味道':overlay.gift?.title||`${islandDate(overlay.key)}的巧克力`;
-    const body=overlay.type==='months'?picker():overlay.type==='goal'?goalBody():overlay.type==='future'?future():dayBody();
+    const body=overlay.type==='widget'?'<div class="widget-body">'+home.markup()+'</div>':overlay.type==='months'?picker():overlay.type==='goal'?goalBody():overlay.type==='future'?future():dayBody();
     const prev=root.querySelector('.sheet');
     if(!prev)root.innerHTML=`<div class="overlay-scrim" data-close></div>
       <section role="dialog" aria-modal="true" aria-labelledby="sheetTitle" class="sheet">
@@ -453,6 +487,9 @@
   function actionButton(btn){
     if(btn.hasAttribute('data-close')){close();return}
     if(btn.hasAttribute('data-nav')){selectPage(btn.dataset.nav);return}
+    if(btn.hasAttribute('data-widget')){showWidget();return}
+    if(btn.hasAttribute('data-widget-open')){visitWidget(btn.dataset.widgetOpen);return}
+    if(btn.hasAttribute('data-widget-size')){home.setSize(btn.dataset.widgetSize);return}
     if(btn.hasAttribute('data-months')){show('months');return}
 
     if(btn.hasAttribute('data-current')){
@@ -526,6 +563,12 @@
   root.addEventListener('keyup',e=>{if(e.target.id==='softness')setFillingPress(false)});
   root.addEventListener('focusout',e=>{if(e.target.id==='softness')setFillingPress(false)});
   root.addEventListener('change',e=>{if(e.target.id==='goalActive')root.querySelector('#goalFields').hidden=!e.target.checked});
+  root.addEventListener('change',event=>{
+    if(event.target.id!=='widgetPick')return;
+    if(!home.pin(event.target.value))notify('本机空间不足，选择没有保存。');
+    home.update();
+    root.querySelector('#widgetPick')?.focus({preventScroll:true});
+  });
   root.addEventListener('submit',e=>{
     if(e.target.id!=='goalForm')return;
     e.preventDefault();
@@ -570,6 +613,7 @@
       YEAR=Number(today.slice(0,4));month=Number(today.slice(5,7))-1;
     }
     if(!overlay)render();
+    else if(overlay.type==='widget')home.update();
     else if(overlay.type==='future'){
       const key=overlay.key;
       if(key<=TODAY){
@@ -587,6 +631,47 @@
   // Account and network entry point
   const accountScreen=$('#accountScreen'),accountButton=$('#accountButton');
   let authMode='login',resetToken='',verifyToken='',mailOnly=false,installPrompt=null,displayedUserId=null;
+  // A widget tap can arrive before the web view or an authenticated cache is ready.
+  let requestedWidget=null,widgetReady=false;
+  function receiveWidget(){
+    if(requestedWidget===null || !widgetReady || !accountScreen.hidden)return;
+    const id=requestedWidget;requestedWidget=null;
+    visitWidget(id);
+  }
+  function publishWidget(){
+    home.publish();
+    if(overlay?.type==='widget')home.update();
+    receiveWidget();
+  }
+  if(home.handler){
+    document.documentElement.classList.add('on-iphone');
+    window.openBoxWidget=id=>{
+      if(typeof id!=='string'||(id!==''&&!/^[A-Za-z0-9_-]{8,80}$/.test(id)))return;
+      requestedWidget=id;receiveWidget();
+    };
+    // The built-in offline edition has its own private WKWebView storage.
+    // Only the small, explicitly filtered widget snapshot is shared.
+    if(location.protocol==='file:'){
+      const storage='box-phone-local-v1';
+      try{
+        const saved=JSON.parse(localStorage.getItem(storage));
+        if(saved?.opened && saved.goals && saved.records)state=saved;
+      }catch{}
+      data.cache={current:structuredClone(state)};
+      data.save=value=>{
+        try{
+          localStorage.setItem(storage,JSON.stringify(value));
+          data.cache.current=structuredClone(value);
+          home.publish();return true;
+        }catch{return false}
+      };
+      accountButton.textContent='▦';
+      accountButton.setAttribute('aria-label','主屏幕小组件');
+      accountButton.addEventListener('click',showWidget);
+      setIsland('idle');render();widgetReady=true;publishWidget();
+      return;
+    }
+  }
   const statusText={starting:'正在准备',syncing:'正在同步',synced:'已同步',pending:'等待同步',offline:'离线 · 已保存在本机',expired:'请重新登录',conflict:'需要选择记录',error:'同步遇到问题','signed-out':'未登录','offline-signed-out':'未连接'};
   function screen(content){
     $('.closing-paper')?.remove();
@@ -595,7 +680,7 @@
     accountScreen.scrollTop=0;
     if(accountScreen.dataset.view!=='auth' || authMode!=='login') enter(accountScreen.firstElementChild);
   }
-  function hideAccountScreen(){accountScreen.hidden=true;phoneAppScroll.inert=nav.inert=!!overlay;root.inert=false;islandBtn.inert=false}
+  function hideAccountScreen(){accountScreen.hidden=true;phoneAppScroll.inert=nav.inert=!!overlay;root.inert=false;islandBtn.inert=false;receiveWidget()}
   function authView(mode='login',message=''){
     authMode=mode;
     accountScreen.dataset.view='auth';
@@ -640,12 +725,21 @@
     const changed=displayedUserId!==nextUserId || !sameValue(state,event.detail.state);
     displayedUserId=nextUserId;
     state=event.detail.state;
+    if(widgetReady)publishWidget();
+    else if(overlay?.type==='widget')home.update();
     if(!overlay && (changed||TODAY!==localDate()))render();
   });
   data.addEventListener('activated',()=>{if(!data.conflict && accountScreen.dataset.view==='auth')hideAccountScreen()});
-  data.addEventListener('status',()=>updateAccountButton());
+  data.addEventListener('status',()=>{
+    updateAccountButton();
+    if(data.user && ['pending','offline','synced'].includes(data.status)){
+      widgetReady=true;publishWidget();
+    }
+  });
   data.addEventListener('warning',event=>notify(event.detail.message));
   data.addEventListener('auth-required',event=>{
+    widgetReady=false;home.publish(true);
+    if(!data.user)requestedWidget=null;
     if(!data.user){pendingEditConflict=null;if(overlay)close(false,true);boxOpen=true;draft=null;displayedUserId=null;page='calendar';state=window.BoxData.blank();render()}
     authView('login',event.detail.expired?'登录已过期；未同步的记录仍保存在本机。':event.detail.offline?'请联网后登录。':'');
   });

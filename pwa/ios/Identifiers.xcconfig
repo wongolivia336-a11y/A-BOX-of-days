@@ -1,0 +1,3 @@
+// Pick one unique reverse-DNS identifier in your Apple developer team.
+// Both bundle identifiers and the App Group derive from it.
+BOX_BUNDLE_ID = com.wongolivia336.boxofdays

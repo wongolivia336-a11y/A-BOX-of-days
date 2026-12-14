@@ -7,6 +7,7 @@
   "scripts": {
     "start": "node server/index.mjs",
     "preview": "node build-preview.mjs",
+    "widget": "node build-preview.mjs --widget",
     "test": "node --test tests/*.test.mjs"
   }
 }

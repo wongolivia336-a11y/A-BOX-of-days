@@ -1,0 +1,29 @@
+name: iPhone widget
+on:
+  push:
+    branches: [main]
+    paths:
+      - "pwa/ios/**"
+      - ".github/workflows/ios-widget.yml"
+permissions:
+  contents: read
+jobs:
+  simulator:
+    runs-on: macos-15
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Build the iOS app and its WidgetKit extension without signing
+        working-directory: pwa/ios
+        run: |
+          xcodebuild -version
+          xcodebuild -project BoxOfDays.xcodeproj -scheme BoxOfDays -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/Days" \
+            CODE_SIGNING_ALLOWED=NO build
+          app="$RUNNER_TEMP/Days/Build/Products/Debug-iphonesimulator/BoxOfDays.app"
+          extension="$app/PlugIns/DaysWidget.appex"
+          test -f "$app/public/assets/widget.js"
+          test -f "$extension/pencil-bonbons.webp"
+          test "$(plutil -extract BoxGroup raw "$app/Info.plist")" = "$(plutil -extract BoxGroup raw "$extension/Info.plist")"

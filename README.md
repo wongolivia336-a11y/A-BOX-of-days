@@ -2,6 +2,12 @@
 
 手绘巧克力日历。PWA 版本提供邮箱账号、真实日期、可持久保存的记录，以及离线编辑和恢复同步。
 
+## iPhone 主屏幕倒计时
+
+[下载小组件交互预览](https://github.com/wongolivia336-a11y/A-BOX-of-days/raw/main/pwa/A_Box_of_Days_Widget_Preview.html) · [WidgetKit 工程与安装说明](pwa/ios/README.md)
+
+小号看还剩几天，中号看目标月历。到那一天，点主屏幕上的巧克力，亲手拆开留给自己的纸条。浏览器可以切换尺寸和期待，真实主屏幕组件需要安装 iOS 版。
+
 ## 给未来的巧克力
 
 [下载单文件预览](https://github.com/wongolivia336-a11y/A-BOX-of-days/raw/main/pwa/A_Box_of_Days_Letters_Preview.html)，用浏览器打开。点「小猫的见面礼」，按住糖纸上的金色四叶草往上拉。松开得早，糖纸会折回去。也可以轻点拆开。
