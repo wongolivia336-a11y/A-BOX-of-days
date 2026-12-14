@@ -1,9 +1,11 @@
 import SwiftUI
+import ActivityKit
 import WebKit
 import WidgetKit
 
 @main
 struct DaysApp: App {
+    @Environment(\.scenePhase) private var scenePhase
     @StateObject private var bridge = DaysBridge()
 
     var body: some Scene {
@@ -21,6 +23,9 @@ struct DaysApp: App {
                 }
             }
             .onOpenURL { bridge.visit($0) }
+            .onChange(of: scenePhase) { _, phase in
+                if phase == .active { bridge.reportLive() }
+            }
         }
     }
 }
@@ -30,6 +35,7 @@ struct DaysView: UIViewRepresentable {
     func makeUIView(context: Context) -> WKWebView {
         let configuration = WKWebViewConfiguration()
         configuration.userContentController.add(bridge, name: "boxDays")
+        configuration.userContentController.add(bridge, name: "boxLive")
         let web = WKWebView(frame: .zero, configuration: configuration)
         web.isOpaque = false
         web.backgroundColor = .clear
@@ -85,6 +91,7 @@ final class DaysBridge: NSObject, ObservableObject, WKScriptMessageHandler, WKNa
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         loaded = trusted(webView.url)
+        reportLive()
         deliver()
     }
 
@@ -112,14 +119,90 @@ final class DaysBridge: NSObject, ObservableObject, WKScriptMessageHandler, WKNa
         }
     }
 
+
+    private typealias Live = Activity<ChocolateActivity>
+    private var updatingLive = false
+    private var pendingUpdate: String?
+
+    func reportLive(_ message: String = "") {
+        guard loaded, let web, trusted(web.url) else { return }
+        let id = Live.activities.first?.attributes.id ?? ""
+        web.callAsyncJavaScript("window.boxLiveChange?.(id, message)",
+            arguments: ["id": id, "message": message], in: nil, in: .page, completionHandler: nil)
+    }
+
+    /// Only a foreground tap on the explicit button may create an activity.
+    /// Edits and logout may update or end an existing one, never restart it.
+    private func live(_ command: String = "refresh") {
+        if updatingLive {
+            // A pending tap takes precedence over another background refresh.
+            if command != "refresh" || pendingUpdate == nil { pendingUpdate = command }
+            return
+        }
+        updatingLive = true
+        Task { @MainActor in
+            defer {
+                updatingLive = false
+                if let update = pendingUpdate {
+                    pendingUpdate = nil
+                    live(update)
+                }
+            }
+            let snapshot = WidgetSnapshot.read()
+            if command == "stop" {
+                for activity in Live.activities { await activity.end(nil, dismissalPolicy: .immediate) }
+                reportLive("实时活动已结束")
+                return
+            }
+            if command == "refresh" {
+                for activity in Live.activities {
+                    guard let item = snapshot.items.first(where: { $0.id == activity.attributes.id }),
+                          let content = ChocolateActivity.content(item) else {
+                        await activity.end(nil, dismissalPolicy: .immediate)
+                        continue
+                    }
+                    if activity.content.state != content.state || activity.content.staleDate != content.staleDate {
+                        await activity.update(content)
+                    }
+                }
+                reportLive()
+                return
+            }
+            guard Countdown.validID(command),
+                  let item = snapshot.items.first(where: { $0.id == command }),
+                  let content = ChocolateActivity.content(item) else {
+                reportLive("这份期待有变化，请重新选择。")
+                return
+            }
+            guard ActivityAuthorizationInfo().areActivitiesEnabled else {
+                reportLive("请在系统设置中为一盒日子允许实时活动。")
+                return
+            }
+            do {
+                let old = Live.activities
+                _ = try Live.request(attributes: ChocolateActivity(id: item.id), content: content, pushType: nil)
+                for activity in old { await activity.end(nil, dismissalPolicy: .immediate) }
+                reportLive("已开启实时活动")
+            } catch {
+                reportLive("暂时无法开启实时活动，请检查系统设置后重试。")
+            }
+        }
+    }
+
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
-        guard message.name == "boxDays", message.frameInfo.isMainFrame,
+        guard message.frameInfo.isMainFrame,
               trusted(message.frameInfo.request.url), let raw = message.body as? String,
               raw.utf8.count <= 512_000 else { return }
+        if message.name == "boxLive" {
+            live(raw)
+            return
+        }
+        guard message.name == "boxDays" else { return }
         do {
             if try WidgetSnapshot.replace(with: raw) {
                 WidgetCenter.shared.reloadTimelines(ofKind: WidgetSnapshot.kind)
             }
+            live()
         } catch {
             self.error = "无法更新小组件。请检查 App 和扩展的 App Groups 设置。"
         }

@@ -39,31 +39,70 @@ body{min-height:100svh;overflow-x:hidden;background:radial-gradient(ellipse at 2
 .phone-device:before{left:-3px;top:155px;height:68px;box-shadow:0 87px 0 -0.1px #d9d5d1,0 87px 1px #8f898455}
 .phone-device:after{right:-3px;top:181px;height:94px}
 .phone-screen{height:100%;width:100%;position:relative;z-index:1;overflow:hidden;border-radius:48px;background:#fff;box-shadow:inset 0 0 0 1px #5a514c22;isolation:isolate}
-.phone-status-bar{position:absolute;z-index:82;inset:10px 25px auto;display:flex;justify-content:space-between;align-items:center;height:17px;color:#392d2b;font:600 10px/1 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;pointer-events:none}
-.status-signals{display:flex;align-items:center;gap:3px;height:12px;color:#392d2b}.status-signals i{width:3px;border-radius:3px;background:currentColor;display:block}.status-signals i:nth-child(1){height:4px}.status-signals i:nth-child(2){height:7px}.status-signals i:nth-child(3){height:10px}.status-signals b{font-size:10px;margin-left:2px;transform:rotate(90deg);font-weight:700}
-.day-island{--island-tint:#cde9ad;--island-progress:0;position:absolute;z-index:90;top:7px;left:50%;transform:translateX(-50%);width:104px;height:35px;padding:0 10px;display:flex;align-items:center;gap:8px;overflow:hidden;border:1px solid #322d2b;border-radius:999px;background:linear-gradient(155deg,#252321,#080808 68%);color:#fff;box-shadow:0 2px 7px #322b2b2e,inset 0 1px 0 #ffffff20;cursor:pointer;text-align:left;transition:width .42s cubic-bezier(.2,.8,.2,1),height .38s cubic-bezier(.2,.8,.2,1),top .38s ease,box-shadow .35s ease;touch-action:manipulation}
-.day-island:before{content:"";position:absolute;inset:1px 22% auto;height:1px;background:linear-gradient(90deg,transparent,#ffffff3a,transparent);opacity:.75}
-.day-island[data-mode="day"]{width:218px;height:43px;top:5px;box-shadow:0 5px 18px #312b2b48,inset 0 1px 0 #ffffff24}
-.day-island[data-mode="unwrap"]{width:225px;height:49px;top:4px;box-shadow:0 7px 22px #1e1a1955,inset 0 1px 0 #ffffff24}
-.day-island[data-mode="revealed"],.day-island[data-mode="saved"]{width:236px;height:47px;top:4px;box-shadow:0 7px 24px #332c2b42,inset 0 1px 0 #ffffff28}
-.day-island.is-expanded{width:min(274px,calc(100% - 74px));height:62px;top:4px;box-shadow:0 10px 30px #312b2b55,inset 0 1px 0 #ffffff2d}
-.island-mark-wrap{width:22px;height:22px;flex:0 0 22px;display:grid;place-items:center;position:relative;border-radius:50%;background:radial-gradient(circle at 40% 32%,#d7f3ae,#a1cb79 64%,#629366);box-shadow:0 0 12px #b9e18c55,inset 0 1px 2px #fff9}
-.island-mark{color:#426c46;font:13px/1 Georgia,serif;text-shadow:0 1px 0 #f4ffd8;transition:transform .35s ease,color .35s ease}
-.island-mood-dot{position:absolute;right:-1px;bottom:0;width:7px;height:7px;border:1px solid #100f0e;border-radius:50%;background:var(--island-mood,#f2c3d0);opacity:0;transform:scale(.3);transition:opacity .25s ease,transform .35s cubic-bezier(.16,1,.3,1)}
-.island-copy{min-width:0;display:flex;flex:1;flex-direction:column;gap:1px;white-space:nowrap;overflow:hidden;opacity:0;transform:translateX(-5px);transition:opacity .2s ease .05s,transform .35s cubic-bezier(.2,.8,.2,1)}
-.island-title{color:#fff;font-size:10px;line-height:1.2;font-weight:600;letter-spacing:.025em;overflow:hidden;text-overflow:ellipsis}
-.island-subtitle{color:#c9c5c1;font-size:8px;line-height:1.3;overflow:hidden;text-overflow:ellipsis}
-.island-announcement{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
-.island-meter{position:absolute;left:40px;right:18px;bottom:7px;height:2px;border-radius:99px;background:#ffffff30;opacity:0;transition:opacity .18s ease}
-.island-meter>span{display:block;width:0;height:100%;border-radius:inherit;background:linear-gradient(90deg,#c5e89d,#f8d7a8,#f4b7bf);box-shadow:0 0 7px #e8d5a8aa;transition:width .09s linear}
-.island-spark{position:absolute;right:12px;top:8px;color:#ffe6a4;font-size:12px;opacity:0;transform:scale(.3) rotate(-30deg);transition:opacity .2s ease,transform .45s cubic-bezier(.16,1,.3,1)}
-.day-island[data-mode="day"] .island-copy,.day-island[data-mode="unwrap"] .island-copy,.day-island[data-mode="revealed"] .island-copy,.day-island[data-mode="saved"] .island-copy,.day-island.is-expanded .island-copy{opacity:1;transform:translateX(0)}
-.day-island[data-mode="unwrap"] .island-meter{opacity:1}
-.day-island[data-mode="unwrap"] .island-mark{transform:rotate(-16deg) scale(.9);color:#f6daa0}
-.day-island[data-mode="revealed"] .island-mark,.day-island[data-mode="saved"] .island-mark{transform:rotate(12deg) scale(1.08);color:#fff0bd}
-.day-island[data-mode="revealed"] .island-spark,.day-island[data-mode="saved"] .island-spark{opacity:1;transform:scale(1) rotate(0)}
-.day-island[data-mode="saved"] .island-mood-dot{opacity:1;transform:scale(1)}
 .stage-caption{display:flex;align-items:center;gap:8px;color:#b8a5a1;font-size:9px;letter-spacing:.11em;text-transform:uppercase}
+/* A compact live countdown. Keep the middle clear of the camera housing. */
+.phone-status-bar{position:absolute;z-index:113;inset:9px 24px auto 34px;display:flex;align-items:center;justify-content:space-between;height:35px;pointer-events:none;color:#241f20;font:650 13px/1 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;letter-spacing:-.35px;transition:opacity .18s ease}
+.status-signals{width:55px}
+.day-island{--foil:#ff94b1;--sugar:#ffbace;--island-w:174px;--morph:cubic-bezier(.24,.91,.27,1.09);position:absolute;z-index:115;top:9px;left:50%;transform:translateX(-50%);width:min(var(--island-w),calc(100% - 164px));height:35px;border-radius:22px;background:#050505;color:var(--sugar);isolation:isolate;overflow:hidden;transition:width .44s var(--morph),height .42s var(--morph),border-radius .38s ease,box-shadow .35s ease,color .3s}
+.day-island[data-tone=clover]{--foil:#a8d681;--sugar:#d1ec9b}
+.day-island[data-tone=sky]{--foil:#96bbff;--sugar:#c1d9ff}
+.day-island[data-look=quiet]{--island-w:115px}
+.day-island[data-look=quiet]:not(.is-expanded):after{content:"";position:absolute;top:12px;right:14px;width:11px;height:11px;border-radius:50%;background:radial-gradient(circle at 65% 30%,#283247,#10111b 36%,#070708 65%);box-shadow:0 0 0 1px #101014;pointer-events:none}
+.day-island[data-mode=unwrap]{--island-w:183px}
+.day-island[data-mode=revealed],.day-island[data-mode=saved]{--island-w:177px}
+.day-island[data-long=true]{--island-w:195px}
+.day-island.is-expanded{width:calc(100% - 22px);height:116px;border-radius:33px;box-shadow:0 12px 30px #29182030,0 2px 7px #140e1114}
+.phone-screen:has(.day-island.is-expanded) .phone-status-bar{opacity:0}
+#dayIsland button{display:flex;position:absolute;align-items:center;width:100%;justify-content:space-between;transform:none;touch-action:manipulation}
+#dayIsland button:focus-visible{outline:1px solid var(--sugar);outline-offset:-3px;border-radius:22px}
+#islandToggle{height:35px;inset:0 0 auto;padding:0 13px 0 9px;transition:height .38s var(--morph),padding .38s ease}
+.is-expanded #islandToggle{height:46px;padding:0 22px 0 16px}
+.island-treat,.island-readout{transition:scale .45s var(--morph),opacity .24s,translate .4s var(--morph)}
+.island-treat{display:grid;place-items:center;position:relative;width:30px;height:26px;flex-shrink:0;color:var(--foil);rotate:-13deg}
+.island-treat svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.island-core{width:26px;rotate:11deg;scale:.48;opacity:0}
+.island-left,.island-right,.island-seal{transform-origin:20px 14px}
+.island-stars{opacity:0;scale:.5}
+.island-readout{display:flex;align-items:baseline;gap:2.5px;white-space:nowrap;line-height:1;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
+.island-readout b{font-size:16px;font-weight:650;letter-spacing:-.5px}
+.island-readout small{font-size:11.5px;font-weight:550}
+.island-readout b:empty+small{font-size:12px;font-weight:600}
+.day-island[data-look=quiet]:not(.is-expanded) :is(.island-treat,.island-readout){opacity:0;scale:.3}
+.day-island.is-expanded .island-treat{scale:1.28;translate:6px 3px}
+.day-island.is-expanded .island-readout{scale:1.14;translate:-3px 3px}
+.day-island[data-look=ready] .island-stars{opacity:1;scale:1;animation:island-glimmer 3.4s ease-in-out infinite}
+@keyframes island-glimmer{0%,60%,100%{scale:1;opacity:.9}78%{scale:1.12;opacity:.46}88%{scale:1.16;opacity:1}}
+.day-island[data-look=open] .island-paper{opacity:0}
+.day-island[data-look=open] .island-core,.day-island[data-look=open] .island-stars{scale:1;opacity:1}
+.island-ring,.island-check{position:absolute;right:9px;width:25px;height:25px;transition:opacity .16s,scale .32s var(--morph);opacity:0;scale:.66}
+.island-ring{fill:none;stroke-width:2.7}
+.island-check{right:13px;width:20px;height:20px}
+.day-island:is([data-mode=unwrap],[data-mode=saved]) .island-readout{opacity:0;scale:.7}
+.day-island[data-mode=unwrap] .island-ring,.day-island[data-mode=saved] .island-check{opacity:1;scale:1}
+.day-island[data-mode=saved] .island-check path{stroke-dasharray:1;animation:check-stitch .47s .08s ease both}
+@keyframes check-stitch{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+#islandDetail{inset:49px 0 0;min-width:0;opacity:0;pointer-events:none;text-align:left;padding:0 17px 13px 22px;gap:14px;translate:0 -10px;transition:opacity .13s,translate .23s}
+.is-expanded #islandDetail{opacity:1;pointer-events:auto;translate:0 0;transition:opacity .23s .12s,translate .35s var(--morph) .09s}
+.day-island.is-expanded .island-readout b:not(:empty):before{content:"还有";font-size:10px;font-weight:400;letter-spacing:0;margin-right:4px;vertical-align:1px}
+.day-island[inert]{--island-w:115px}
+.day-island[inert] #islandToggle{visibility:hidden}
+.live-toggle{width:100%;background:#110f11;color:#ffcfdd;min-height:43px;border-radius:22px;display:flex;align-items:center;justify-content:center;gap:10px;font-weight:550}
+.live-toggle:before{content:"";display:inline-block;width:22px;height:10px;color:inherit;border:1.5px solid;border-radius:10px;background:radial-gradient(circle at 24% 50%,currentColor 2px,transparent 2.5px)}
+.island-copy{min-width:0;display:grid;gap:4px;line-height:1.22}
+.island-copy>*{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#islandTitle{font:500 18px/1.3 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;color:#fff7ee}
+#islandSubtitle{font-size:12px;color:#c6bfc0}
+.island-action{display:flex;align-items:center;justify-content:center;flex-shrink:0;min-width:66px;padding:7px 14px;gap:5px;border-radius:22px;font-size:13px;font-weight:600;background:var(--sugar);color:#301c21}
+.island-action:after{content:"";width:6px;height:6px;rotate:45deg;border:solid currentColor;border-width:1.6px 1.6px 0 0}
+.island-announcement{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+@media(max-width:365px){
+ .phone-status-bar{left:22px;right:15px}
+ .status-signals{width:50px}
+ .day-island:not(.is-expanded){max-width:calc(100% - 140px);width:min(var(--island-w),calc(100% - 140px))}
+}
+@media(max-width:620px){
+ .day-island,.phone-status-bar{top:calc(env(safe-area-inset-top) + 8px)}
+}
 .caption-flower{font-size:14px;color:#adc88e}.caption-dot{color:#e4c4a5;font-size:17px}
 @media(max-height:720px) and (min-width:621px){.phone-stage{min-height:100vh;padding-top:14px;padding-bottom:10px}.phone-device{height:calc(100vh - 74px);min-height:560px}.stage-caption{font-size:8px}}
 @media(max-width:620px){
@@ -72,17 +111,10 @@ body{min-height:100svh;overflow-x:hidden;background:radial-gradient(ellipse at 2
   .phone-device{width:100%;height:100dvh;min-height:100dvh;padding:0;border:0;border-radius:0;background:#fff;box-shadow:none}
   .phone-device:before,.phone-device:after,.stage-caption{display:none}
   .phone-screen{border-radius:0;box-shadow:none}
-  .phone-status-bar{top:max(10px,env(safe-area-inset-top));left:28px;right:25px}
-  .day-island{top:max(7px,calc(env(safe-area-inset-top) + 1px))}
-  .day-island[data-mode="day"],.day-island[data-mode="unwrap"],.day-island[data-mode="revealed"],.day-island[data-mode="saved"],.day-island.is-expanded{top:max(4px,env(safe-area-inset-top))}
 }
 
 
 .phone-screen{--top:49px;--foot:74px;background:linear-gradient(#fff,#fffefa)}
-.phone-status-bar,.day-island{z-index:115}
-.island-meter>span{width:100%;transform-origin:left;transition:none}
-.island-subtitle{font-size:10px}.island-title{font-size:11px}
-.day-island:not([data-mode=idle]){max-width:calc(100% - 122px)}
 .phone-stage .stage-caption{color:#805958;letter-spacing:.1em}
 .caption-flower{color:var(--olive)}.caption-dot{color:var(--rose)}
 .phone-app-scroll{position:absolute;inset:var(--top) 0 var(--foot);overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;scroll-padding:14px}
@@ -114,9 +146,6 @@ body{min-height:100svh;overflow-x:hidden;background:radial-gradient(ellipse at 2
 }
 @media(display-mode:standalone) and (max-width:620px){
  .phone-status-bar{display:none}
- .day-island{background:var(--ivory);border-color:var(--line);box-shadow:0 2px 8px #69573919}
- .island-title,.island-subtitle{color:var(--ink)}
- .island-meter{background:var(--line)}
 }
 
 /* A box of days · coloured pencil and white stationery */
@@ -367,7 +396,7 @@ body{min-height:100svh;overflow-x:hidden;background:radial-gradient(ellipse at 2
 .wish-paper .gentle-link{margin-top:6px}
 .wish-paper,.memory-entry,.flavor-lab,.sync-card,.conflict-card{background:#fffdfc;border-color:#ecd5d2;box-shadow:0 4px 16px #b2777710}
 .wish-paper:before{border-color:#f3dcdc}
-.memory-hero .kitten,.future-message .kitten{background-image:url("./assets/tea-time.webp");background-size:contain}
+.lid-art,.memory-hero .kitten,.future-message .kitten{background-position:center;background-repeat:no-repeat;background-image:url("./assets/tea-time.webp");background-size:contain}
 .future-message .silk-bow{width:78px;margin:18px auto}
 .waiting-title{display:block;width:100%;color:var(--rose);font:18px/1.6 var(--script);padding:7px;overflow-wrap:anywhere}
 .outline-pencil-btn{background:#fff;border-color:#ecc9ce}
@@ -390,7 +419,6 @@ body{min-height:100svh;overflow-x:hidden;background:radial-gradient(ellipse at 2
  .app-shell{padding-inline:14px}.day-greeting h1{font-size:21px}.sheet{padding-inline:16px}.account-panel{padding-inline:21px}
  .brand-wordmark{font-size:24px}.month-entry{padding-inline:8px}.day-cat{width:55%;right:-6px}
  .tray{padding-inline:7px}.date-button .bonbon{max-width:31px}.opened-count{display:none}
- .island-title{font-size:10px}.island-subtitle{font-size:9px}
  .goal-note{padding-inline:10px;gap:6px}.goal-note .silk-bow{flex-basis:34px}.goal-copy strong{font-size:15px}
  .goal-days b{font-size:20px}.wishes-head .bouquet{width:30%}
 }

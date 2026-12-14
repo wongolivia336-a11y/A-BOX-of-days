@@ -8,9 +8,17 @@
 
 打开 App 的「小小期待」→「主屏幕小组件」，可以手选一件，或交给「自动选择」。自动模式先显示到期未拆的信，再选日期最近的期待。没有日期的奖励、已拆的信、过期的普通倒计时会退出候选列表。空白组件可以直接进入新建页。选择对本机安装的两个尺寸都生效。
 
+## 灵动岛与锁屏实时活动
+
+在「小小期待」→「主屏幕小组件」选定一份期待，再点「显示在灵动岛」。请先确认题签适合出现在锁屏。可在原处点「结束实时活动」。只在手动开启时启动一条活动。更换、删除或拆开相应的信、退出账号时，App 会请求更新或结束活动。
+
+支持灵动岛的 iPhone 上，紧凑视图左边是小糖果，右边是剩余天数或「可拆」。长按可以看到题签和日期，轻点进入对应的盒历。其他支持实时活动的机型可以从锁屏查看。午夜后使用下一天的标记，实际切换时间由系统调度。实时活动按 [Apple 的生命周期规则](https://developer.apple.com/documentation/activitykit/displaying-live-data-with-live-activities) 最长持续 8 小时。长时间倒数请用主屏幕小组件。
+
+浏览器里的手机样机可直接点黑色胶囊展开，拖糖纸时展示同步的微型拆纸与进度环。系统实时活动使用原生紧凑、展开和最小视图，App 内的拖动动画留在拆纸页面。
+
 ## 在 iPhone 上运行
 
-支持 iOS 17 及更高版本。工程使用 SwiftUI、WidgetKit 和 WKWebView，没有第三方依赖。请保留仓库里的 `pwa/public` 和 `pwa/ios` 相对位置。
+支持 iOS 17 及更高版本。工程使用 SwiftUI、WidgetKit、ActivityKit 和 WKWebView，没有第三方依赖。请保留仓库里的 `pwa/public` 和 `pwa/ios` 相对位置。
 
 1. 在 Mac 上用 Xcode 16 或更高版本打开 [BoxOfDays.xcodeproj](BoxOfDays.xcodeproj)，选择 BoxOfDays scheme。
 2. 在 [Identifiers.xcconfig](Identifiers.xcconfig) 中把 `BOX_BUNDLE_ID` 改为自己团队的唯一标识。App 使用该标识，扩展在后面加 `.widget`。

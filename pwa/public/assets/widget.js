@@ -29,7 +29,26 @@
   function create({esc,today,goals,account,choco,bow}){
     const handler=window.webkit?.messageHandlers?.boxDays;
     const key=()=>`box-widget-v1:${account()||(document.documentElement.dataset.widgetDemo?'demo':'local')}`;
-    let size='medium',last='';
+    let size='medium',last='',liveId='';
+    const live=window.webkit?.messageHandlers?.boxLive;
+    function liveLabel(id){
+      if(!liveId)return '显示在灵动岛';
+      return id===liveId?'结束实时活动':'换到灵动岛';
+    }
+    function updateLive(id){
+      liveId=id;
+      const button=document.querySelector('#overlayRoot [data-live]');
+      if(button){
+        button.textContent=liveLabel(button.dataset.live);
+        button.disabled=false;
+      }
+    }
+    function toggleLive(button){
+      const id=button.dataset.live;
+      if(!live || id!==choice(read(),today())?.id)return;
+      button.disabled=true;
+      live.postMessage(liveId===id?'stop':id);
+    }
     function read(){
       let pref='';
       try{pref=localStorage.getItem(key())||''}catch{}
@@ -71,6 +90,8 @@
           ${snap.items.length?`<label for="widgetPick">显示哪份期待</label><select id="widgetPick">
             <option value="">自动选择</option>${snap.items.map(i=>`<option value="${esc(i.id)}" ${snap.preferred===i.id?'selected':''}>${esc(i.title)} · ${i.date}</option>`).join('')}</select>`:''}
           <p>${!item?'选个日期，写下想等到的事。':item.paper && item.date<=today()?'这一颗可以拆了，轻点上面的巧克力。':'轻点上面的卡片，看看那一天。'}${snap.items.length&&!snap.preferred?' 自动模式先显示等你拆的惊喜，再显示最近的倒计时。':''}</p>
+          ${live&&item?`<button type="button" class="live-toggle" data-live="${esc(item.id)}">${liveLabel(item.id)}</button>
+            <p>实时活动也会在锁屏显示题签，最长持续 8 小时。</p>`:''}
           <button type="button" class="yellow-pencil-btn" data-seal="">＋ 新建倒计时</button>
           <p class="widget-tip">${handler?'长按 iPhone 主屏幕，添加「一盒日子」小组件。主屏幕会显示题签和日期，纸条留在盒子里。':example?'这是主屏幕效果预览，示例只保存在当前浏览器。':'这里预览 iPhone 主屏幕效果。添加小组件需要安装 iOS 版一盒日子。'}</p>
         </div>`;
@@ -90,7 +111,7 @@
       update();
       document.querySelector('#overlayRoot [data-widget-size="'+size+'"]')?.focus({preventScroll:true});
     }
-    return {markup,update,publish,pin,setSize,handler};
+    return {markup,update,publish,pin,setSize,handler,toggleLive,updateLive,current:()=>choice(read(),today())};
   }
   window.BoxWidget={snapshot,choice,daysBetween,create};
 })();

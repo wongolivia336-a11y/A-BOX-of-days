@@ -34,11 +34,9 @@
   const data=new window.BoxData.DataStore();
   let state=window.BoxData.blank(),month=initialDate.getMonth(),page='calendar',overlay=null,draft=null,toastTimer=0;
   const main=$('#pageContent'),root=$('#overlayRoot');
-  const islandBtn=$('#dayIsland'),islandTitle=$('#islandTitle'),islandSubtitle=$('#islandSubtitle'),islandMeter=$('#islandMeter'),islandProgressFill=$('#islandProgressFill'),islandMark=$('#islandMark'),islandMoodDot=$('#islandMoodDot'),islandAnnouncement=$('#islandAnnouncement'),phoneAppScroll=$('#phoneAppScroll');
-  let islandResetTimer=0;
+  const islandBtn=$('#dayIsland'),phoneAppScroll=$('#phoneAppScroll');
   const ISLAND_MOOD_COLORS={'轻快':'#cce8a3','暖融融':'#f2c988','慢慢来':'#b9d5e5','有点苦':'#b99e92','亮晶晶':'#f3b9c6','说不清':'#d2c0e5'};
   function islandDate(key){return `${Number(key.slice(5,7))}月${Number(key.slice(8,10))}日`}
-  function setIsland(mode='idle',detail={}){if(!islandBtn)return;clearTimeout(islandResetTimer);islandResetTimer=0;const key=detail.key||overlay?.key,date=detail.date||(key?islandDate(key):''),progress=clamp(Number(detail.progress)||0),title=mode==='idle'?'一盒日子':mode==='day'?(date||'今天的小日子'):mode==='unwrap'?'正在拆开糖纸':mode==='revealed'?(overlay?.gift?'收到一封信':'巧克力揭开啦'):'今天收好啦',subtitle=mode==='idle'?'慢慢打开今天':mode==='day'?(detail.subtitle||'里面藏着一颗巧克力'):mode==='unwrap'?`${Math.round(progress*100)}% · 轻轻拉开`:mode==='revealed'?(overlay?.gift?'来自过去的自己':'一份今天的小惊喜'):(detail.subtitle||'已经放进回味');const previousMode=islandBtn.dataset.mode,previousTitle=islandTitle.textContent;islandBtn.dataset.mode=mode;islandTitle.textContent=title;islandSubtitle.textContent=subtitle;islandMark.textContent=mode==='saved'?'♡':mode==='unwrap'?'✧':'✿';islandMoodDot.style.setProperty('--island-mood',detail.color||ISLAND_MOOD_COLORS[draft?.mood]||'#f2d7a2');islandBtn.style.setProperty('--island-progress',String(progress));islandProgressFill.style.transform=`scaleX(${progress})`;islandMeter.setAttribute('aria-valuenow',String(Math.round(progress*100)));islandMeter.setAttribute('aria-hidden',String(mode!=='unwrap'));islandBtn.setAttribute('aria-label',`${title}，${mode==='unwrap'?'拆纸进行中':subtitle}`);if(islandAnnouncement&&((mode==='unwrap'&&previousMode!=='unwrap')||(mode!=='unwrap'&&(previousMode!==mode||previousTitle!==title))))islandAnnouncement.textContent=mode==='unwrap'?'正在拆开糖纸':`${title}，${subtitle}`;if(mode==='revealed')islandResetTimer=setTimeout(()=>setIsland('day',{key,date,subtitle:'今天的小惊喜已打开'}),1450);if(mode==='saved')islandResetTimer=setTimeout(()=>setIsland('idle'),1900)}
   function setSavedIsland(){const mood=draft?.mood||'';setIsland('saved',{key:overlay?.key,subtitle:mood?`心情：${mood}`:'这颗已经放进回味',color:ISLAND_MOOD_COLORS[mood]||'#d9c895'})}
   function save(){
     if(data.save(state))return true;
@@ -59,6 +57,7 @@
     boxMotion?.dispose();
     boxMotion=null;
     TODAY=localDate();
+    island.sync();
     $('#monthIndex').textContent=`${YEAR} · ${pad(month+1)}`;
     nav.style.setProperty('--tab',sections.indexOf(page));
     $$('[data-nav]').forEach(el=>{
@@ -117,6 +116,16 @@
   const home=window.BoxWidget.create({
     today:localDate,goals:()=>state.goals,account:()=>data.user?.id,esc,choco,bow
   });
+  const island=window.BoxIsland.create({
+    element:islandBtn,now:localDate,selected:home.current,opened:key=>!!state.opened[key],
+    canGo:()=>!overlay||overlay.type==='widget',
+    go(item,key){
+      if(item){visitWidget(item.id);return}
+      if(overlay)close(false,true);
+      openDay(key);
+    }
+  });
+  const {set:setIsland,progress:setIslandProgress}=island;
   function showWidget(){
     setIsland('idle');
     show('widget');
@@ -193,7 +202,7 @@
           </div>
           <button class="box-lid" type="button" aria-label="打开${month+1}月的巧克力盒，可以向上拉或轻点" aria-controls="monthTray" ${boxOpen?'inert':''}>
             <span class="lid-title">✧ &ensp; A Box of Days &ensp; ✧</span>
-            <img class="lid-art" src="./assets/tea-time.webp" draggable="false" alt="茶杯和小猫的巧克力盒"/>
+            <span class="lid-art" role="img" aria-label="茶杯和小猫的巧克力盒"></span>
             <span class="lid-pull">轻点或向上拉开盒盖 ↑</span>
             <span class="lid-shine"></span>
           </button>
@@ -285,7 +294,8 @@
     TODAY=localDate();
     if(page==='calendar'&&!boxOpen){boxOpen=true;render()}
     if(key>TODAY){
-      setIsland('day',{key,subtitle:`再过 ${until(key)} 天`});
+      const item=state.goals[chosenId]||wishes().find(([,g])=>g.paper&&!g.revealed&&g.date===key)?.[1];
+      setIsland('day',{key,item});
       show('future',{key});
       return;
     }
@@ -293,7 +303,7 @@
     const [letterId,gift]=(chosenId?sameDay.find(([id])=>id===chosenId):sameDay.find(([,g])=>!g.revealed)||sameDay[0])||[];
     const original=structuredClone(state.records[key]??null),opened=gift?gift.revealed:state.opened[key];
     draft=structuredClone(original||{flavor:'milk',softness:55,mood:'',note:'',favorite:false});
-    setIsland('day',{key,subtitle:gift?gift.title:opened?'已经收好的甜':'里面藏着一颗巧克力'});
+    setIsland('day',{key,item:gift,open:opened});
     show('day',{key,original,letterId,gift:structuredClone(gift),step:opened?'revealed':'sealed'});
   }
   function goalBody(){
@@ -363,7 +373,7 @@
         state.opened[key]=true;
         if(gift)state.goals[letterId]={...gift,revealed:true};
         if(!save()){
-          setIsland('day',{key});
+          setIsland('day',{key,item:gift});
           draw();
           return;
         }
@@ -388,14 +398,14 @@
       animate(handle.querySelector('.bonbon-core .bonbon'),[
         {transform:'scale(.98)'},{transform:'translateY(-3px) scale(1.05)',offset:.42},{transform:'none'}
       ],360);
-      setIsland('revealed',{key});
+      setIsland('revealed',{key,item:gift});
       if(advanceFocus)actions.querySelector('[data-edit]').focus({preventScroll:true});
     }});
     if(rewind)foilMotion.rewind();
   }
   function replay(){
     overlay.step='sealed';
-    setIsland('day',{key:overlay.key,subtitle:overlay.gift?.title});
+    setIsland('day',{key:overlay.key,item:overlay.gift});
     const handle=root.querySelector('.foil-touch');
     handle.disabled=false;handle.setAttribute('data-unwrap','');
     handle.setAttribute('aria-label','点击或向上轻拖揭开糖纸');
@@ -450,19 +460,6 @@
     }
     root.querySelector('.close-sheet')?.focus({preventScroll:true});
   }
-  function setIslandProgress(p){
-    if(p<.005){
-      if(islandBtn.dataset.mode==='unwrap')setIsland('day',{key:overlay.key,subtitle:overlay.gift?.title});
-      return;
-    }
-    if(islandBtn.dataset.mode!=='unwrap')setIsland('unwrap',{key:overlay.key,progress:p});
-    const percent=String(Math.round(p*100));
-    islandProgressFill.style.transform=`scaleX(${p})`;
-    if(islandMeter.getAttribute('aria-valuenow')!==percent){
-      islandMeter.setAttribute('aria-valuenow',percent);
-      islandSubtitle.textContent=`${percent}% · 轻轻拉开`;
-    }
-  }
   function redrawCutaway(){if(!draft||!overlay||overlay.step!=='editing')return;const s=root.querySelector('.cross-section'),f=FLAVORS[draft.flavor],t=softness(draft.softness);if(!s)return;s.querySelector('#shellTop').setAttribute('stop-color',f.light);s.querySelector('#shellBottom').setAttribute('stop-color',f.body);s.querySelector('#shellBody').setAttribute('stroke',f.edge);s.querySelector('#shellRim').setAttribute('fill',f.light);s.querySelector('#shellRim').setAttribute('stroke',f.edge);s.querySelector('#filling').setAttribute('d',fillingPath(draft.softness));s.querySelector('#filling').setAttribute('stroke',f.edge);s.querySelector('#creamTop').setAttribute('stop-color',mix('#eee2c7','#ffd0c3',t));s.querySelector('#creamMid').setAttribute('stop-color',mix('#d8c69f','#f29aaa',t));s.querySelector('#creamBottom').setAttribute('stop-color',mix('#b99e79','#d96e91',t));s.querySelector('#fillingSheen').setAttribute('stroke-width',1.5+3.5*t);s.querySelector('#fillingSheen').setAttribute('opacity',.02+.76*t);s.querySelector('#drip').setAttribute('d',dripPath(draft.softness));s.querySelector('#drip').setAttribute('fill',mix('#d8c69f','#efa0b2',t));s.querySelector('#drip').setAttribute('opacity',.9*Math.pow(t,2.1));s.querySelector('#shellGlint').setAttribute('stroke',f.light);s.querySelector('#drip').setAttribute('stroke',f.edge);s.querySelectorAll('g[fill="#fff4de"]')[0].setAttribute('opacity',.55-.32*t);root.querySelectorAll('[data-flavor]').forEach(el=>el.setAttribute('aria-pressed',String(el.dataset.flavor===draft.flavor)));const slider=root.querySelector('#softness');if(slider){slider.style.setProperty('--value',draft.softness+'%');slider.style.setProperty('--material-color',mix('#d8c69f','#efa0b2',t));slider.setAttribute('aria-valuetext',`硬脆至流心之间，当前 ${Math.round(draft.softness)}%`)}}
   const sameValue=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
   let pendingEditConflict=null;
@@ -487,6 +484,7 @@
   function actionButton(btn){
     if(btn.hasAttribute('data-close')){close();return}
     if(btn.hasAttribute('data-nav')){selectPage(btn.dataset.nav);return}
+    if(btn.hasAttribute('data-live')){home.toggleLive(btn);return}
     if(btn.hasAttribute('data-widget')){showWidget();return}
     if(btn.hasAttribute('data-widget-open')){visitWidget(btn.dataset.widgetOpen);return}
     if(btn.hasAttribute('data-widget-size')){home.setSize(btn.dataset.widgetSize);return}
@@ -566,7 +564,7 @@
   root.addEventListener('change',event=>{
     if(event.target.id!=='widgetPick')return;
     if(!home.pin(event.target.value))notify('本机空间不足，选择没有保存。');
-    home.update();
+    home.update();island.sync();
     root.querySelector('#widgetPick')?.focus({preventScroll:true});
   });
   root.addEventListener('submit',e=>{
@@ -601,8 +599,9 @@
       notify(letter?(original?'已保存修改':`已封好，${dayLabel(date)}可以拆开`):'小小期待已收好 ✧');
     });
   });
-  islandBtn?.addEventListener('click',()=>{const expanded=islandBtn.classList.toggle('is-expanded');islandBtn.setAttribute('aria-expanded',String(expanded))});
-  document.addEventListener('keydown',e=>{if(!accountScreen.hidden)return;if(e.key==='Escape'&&overlay){close();return}if(e.key==='Escape'&&islandBtn?.classList.contains('is-expanded')){islandBtn.classList.remove('is-expanded');islandBtn.setAttribute('aria-expanded','false')}});
+  document.addEventListener('keydown',e=>{
+    if(accountScreen.hidden && e.key==='Escape' && overlay)close();
+  });
 
   function refreshDay(){
     const today=localDate();
@@ -612,6 +611,7 @@
     if(following){
       YEAR=Number(today.slice(0,4));month=Number(today.slice(5,7))-1;
     }
+    island.sync();
     if(!overlay)render();
     else if(overlay.type==='widget')home.update();
     else if(overlay.type==='future'){
@@ -645,6 +645,10 @@
   }
   if(home.handler){
     document.documentElement.classList.add('on-iphone');
+    window.boxLiveChange=(id,message)=>{
+      home.updateLive(id);
+      if(message)notify(message);
+    };
     window.openBoxWidget=id=>{
       if(typeof id!=='string'||(id!==''&&!/^[A-Za-z0-9_-]{8,80}$/.test(id)))return;
       requestedWidget=id;receiveWidget();
@@ -675,6 +679,7 @@
   const statusText={starting:'正在准备',syncing:'正在同步',synced:'已同步',pending:'等待同步',offline:'离线 · 已保存在本机',expired:'请重新登录',conflict:'需要选择记录',error:'同步遇到问题','signed-out':'未登录','offline-signed-out':'未连接'};
   function screen(content){
     $('.closing-paper')?.remove();
+    island.collapse();
     accountScreen.hidden=false;phoneAppScroll.inert=nav.inert=true;root.inert=true;islandBtn.inert=true;
     accountScreen.innerHTML=`<section class="account-panel" role="dialog" aria-modal="true">${content}</section>`;
     accountScreen.scrollTop=0;
@@ -725,6 +730,7 @@
     const changed=displayedUserId!==nextUserId || !sameValue(state,event.detail.state);
     displayedUserId=nextUserId;
     state=event.detail.state;
+    island.sync();
     if(widgetReady)publishWidget();
     else if(overlay?.type==='widget')home.update();
     if(!overlay && (changed||TODAY!==localDate()))render();
@@ -738,7 +744,7 @@
   });
   data.addEventListener('warning',event=>notify(event.detail.message));
   data.addEventListener('auth-required',event=>{
-    widgetReady=false;home.publish(true);
+    widgetReady=false;home.publish(true);island.collapse();
     if(!data.user)requestedWidget=null;
     if(!data.user){pendingEditConflict=null;if(overlay)close(false,true);boxOpen=true;draft=null;displayedUserId=null;page='calendar';state=window.BoxData.blank();render()}
     authView('login',event.detail.expired?'登录已过期；未同步的记录仍保存在本机。':event.detail.offline?'请联网后登录。':'');

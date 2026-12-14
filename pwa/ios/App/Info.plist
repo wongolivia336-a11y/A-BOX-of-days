@@ -16,6 +16,7 @@
         <key>CFBundleURLName</key><string>$(BOX_BUNDLE_ID).wish</string>
         <key>CFBundleURLSchemes</key><array><string>boxofdays</string></array>
     </dict></array>
+    <key>NSSupportsLiveActivities</key><true/>
     <key>BoxSite</key><string></string>
     <key>LSRequiresIPhoneOS</key><true/>
     <key>UILaunchScreen</key><dict/>

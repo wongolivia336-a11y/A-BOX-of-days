@@ -62,7 +62,7 @@ function previewStart(){
 
 const app=read('app.js').split('  // Account and network entry point');
 if(app.length!==2)throw new Error('Check the application entry point before building the preview.');
-const js=['('+previewData+')();',read('paper.js'),read('ritual.js'),read('assets/widget.js'),app[0],
+const js=['('+previewData+')();',read('paper.js'),read('ritual.js'),read('assets/widget.js'),read('assets/island.js'),app[0],
   previewStart.toString().slice(previewStart.toString().indexOf('{')+1,-1),'})();'].join('\n');
 const css=read('styles.css')+'\n.account-entry{font:12px sans-serif}.account-entry:after{display:none}';
 const html=read('index.html')

@@ -1,9 +1,9 @@
-const CACHE = 'box-days-shell-v11';
+const CACHE = 'box-days-shell-v12';
 
 const art = [
   'pencil-box.webp','pencil-bonbons.webp','clover-cloud.webp','silk-ribbon.webp','tea-time.webp','paper-grain.webp'
 ];
-const shell = ['./','./index.html','./styles.css?v=11','./paper.js?v=11','./ritual.js?v=11','./assets/widget.js?v=11','./app.js?v=11','./data.js','./manifest.webmanifest',
+const shell = ['./','./index.html','./styles.css?v=12','./paper.js?v=12','./ritual.js?v=12','./assets/widget.js?v=12','./assets/island.js?v=12','./app.js?v=12','./data.js','./manifest.webmanifest',
   './icons/icon-192.png','./icons/icon-512.png','./icons/icon-maskable-512.png',...art.map(name=>'./assets/'+name)];
 self.addEventListener('install',event=>{
   event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(shell)).then(()=>self.skipWaiting()));

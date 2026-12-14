@@ -1,4 +1,5 @@
 import SwiftUI
+import ActivityKit
 import UIKit
 import WidgetKit
 
@@ -205,7 +206,6 @@ struct WidgetFace: View {
     }
 }
 
-@main
 struct DaysWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: WidgetSnapshot.kind, provider: Provider()) { entry in
@@ -215,5 +215,119 @@ struct DaysWidget: Widget {
         .description("看看还有几天，到那天拆开留给自己的巧克力。")
         .supportedFamilies([.systemSmall, .systemMedium])
         .contentMarginsDisabled()
+    }
+}
+
+private extension ChocolateActivity.ContentState {
+    var tint: Color {
+        switch paper {
+        case "sky": return Color(red: 0.68, green: 0.82, blue: 1)
+        case "clover": return Color(red: 0.76, green: 0.9, blue: 0.60)
+        default: return Color(red: 1, green: 0.69, blue: 0.79)
+        }
+    }
+}
+
+private struct SugarTwist: Shape {
+    func path(in rect: CGRect) -> Path {
+        var p = Path()
+        p.move(to: CGPoint(x: 12, y: 12))
+        p.addLine(to: CGPoint(x: 3, y: 6))
+        p.addQuadCurve(to: CGPoint(x: 2, y: 10), control: CGPoint(x: 0, y: 5))
+        p.addLines([CGPoint(x: 1, y: 14), CGPoint(x: 2, y: 18), CGPoint(x: 1, y: 23),
+                    CGPoint(x: 12, y: 17)])
+        p.closeSubpath()
+        return p.applying(CGAffineTransform(scaleX: rect.width / 40, y: rect.height / 28))
+    }
+}
+
+private struct IslandCandy: View {
+    let color: Color
+    let width: CGFloat
+    var body: some View {
+        ZStack {
+            SugarTwist().fill(color)
+            SugarTwist().fill(color).scaleEffect(x: -1, y: 1)
+            Capsule().fill(Color(red: 1, green: 0.82, blue: 0.54))
+                .frame(width: width * 0.62, height: width * 0.18)
+            Circle().fill(LinearGradient(colors: [color, color.opacity(0.82)], startPoint: .top, endPoint: .bottom))
+                .frame(width: width * 0.52, height: width * 0.52)
+            Image(systemName: "heart.fill").font(.system(size: width * 0.22)).foregroundStyle(.white)
+            Capsule().fill(.white.opacity(0.9)).frame(width: width * 0.1, height: width * 0.04)
+                .rotationEffect(.degrees(-35)).offset(x: -width * 0.12, y: -width * 0.14)
+        }
+        .frame(width: width, height: width * 0.70)
+        .rotationEffect(.degrees(-13))
+        .accessibilityHidden(true)
+    }
+}
+
+private struct IslandCount: View {
+    let context: ActivityViewContext<ChocolateActivity>
+    var body: some View {
+        Text(context.isStale ? context.state.afterMidnight : context.state.label)
+            .font(.system(.subheadline, design: .rounded, weight: .semibold))
+            .foregroundStyle(context.state.tint).monospacedDigit()
+            .lineLimit(1).minimumScaleFactor(0.6)
+    }
+}
+
+private struct IslandTitle: View {
+    let state: ChocolateActivity.ContentState
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(state.title).font(.headline).foregroundStyle(.white).lineLimit(1).privacySensitive()
+            Text(state.dateLabel).font(.caption).foregroundStyle(.white.opacity(0.75))
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+struct LiveCountdown: Widget {
+    private func target(_ id: String) -> URL? { URL(string: "boxofdays://wish/" + id) }
+    var body: some WidgetConfiguration {
+        ActivityConfiguration(for: ChocolateActivity.self) { context in
+            HStack(spacing: 14) {
+                IslandCandy(color: context.state.tint, width: 38)
+                IslandTitle(state: context.state)
+                IslandCount(context: context)
+            }
+            .padding(18)
+            .activityBackgroundTint(.black)
+            .activitySystemActionForegroundColor(.white)
+            .widgetURL(target(context.attributes.id))
+        } dynamicIsland: { context in
+            DynamicIsland {
+                DynamicIslandExpandedRegion(.leading) {
+                    IslandCandy(color: context.state.tint, width: 36).padding(.leading, 4)
+                }
+                DynamicIslandExpandedRegion(.trailing) {
+                    IslandCount(context: context).padding(.trailing, 5)
+                }
+                DynamicIslandExpandedRegion(.bottom) {
+                    HStack {
+                        IslandTitle(state: context.state)
+                        Image(systemName: "arrow.up.right.circle.fill")
+                            .font(.title).foregroundStyle(context.state.tint).accessibilityHidden(true)
+                    }.padding(.horizontal, 8).padding(.bottom, 4)
+                }
+            } compactLeading: {
+                IslandCandy(color: context.state.tint, width: 25)
+            } compactTrailing: {
+                IslandCount(context: context)
+            } minimal: {
+                IslandCandy(color: context.state.tint, width: 21)
+            }
+            .widgetURL(target(context.attributes.id))
+            .keylineTint(context.state.tint)
+        }
+    }
+}
+
+@main
+struct DaysWidgets: WidgetBundle {
+    var body: some Widget {
+        DaysWidget()
+        LiveCountdown()
     }
 }

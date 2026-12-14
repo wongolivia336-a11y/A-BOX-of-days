@@ -1,4 +1,5 @@
 import Foundation
+import ActivityKit
 
 /// Shared with the extension. There is deliberately no field for a message,
 /// journal entry, account, session or password in the serialized format.
@@ -79,5 +80,39 @@ struct WidgetSnapshot: Codable, Equatable {
         // Re-encode the allowlisted model, never the original JavaScript payload.
         try JSONEncoder().encode(input).write(to: file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
         return true
+    }
+}
+
+/// Short, user-initiated companion to the persistent Home Screen widget.
+struct ChocolateActivity: ActivityAttributes {
+    let id: String
+
+    struct ContentState: Codable, Hashable {
+        let title: String
+        let dateLabel: String
+        let paper: String
+        let label: String
+        let afterMidnight: String
+
+        init?(_ item: Countdown, now: Date, calendar: Calendar) {
+            guard let target = item.day(in: calendar),
+                  let days = calendar.dateComponents([.day], from: calendar.startOfDay(for: now), to: target).day else { return nil }
+            let weekday = ["日", "一", "二", "三", "四", "五", "六"][calendar.component(.weekday, from: target) - 1]
+            let year = calendar.component(.year, from: target)
+            let prefix = calendar.component(.year, from: now) == year ? "" : "\(year)年"
+            dateLabel = "\(prefix)\(calendar.component(.month, from: target))月\(calendar.component(.day, from: target))日 · 周\(weekday)"
+            title = item.title
+            paper = item.paper
+            let due = item.isLetter ? "可拆" : "今天"
+            label = days > 0 ? "\(days) 天" : due
+            afterMidnight = days > 1 ? "\(days - 1) 天" : (days <= 0 && !item.isLetter ? "已到" : due)
+        }
+    }
+
+    static func content(_ item: Countdown) -> ActivityContent<ContentState>? {
+        let now = Date(), calendar = WidgetSnapshot.calendar
+        guard let state = ContentState(item, now: now, calendar: calendar) else { return nil }
+        let midnight = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: now))
+        return ActivityContent(state: state, staleDate: midnight)
     }
 }
