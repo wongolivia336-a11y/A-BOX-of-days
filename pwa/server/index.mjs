@@ -8,7 +8,7 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const PUBLIC = join(ROOT, 'public');
 const DAY = 24 * 60 * 60 * 1000;
 const MIME = { '.html':'text/html; charset=utf-8', '.js':'text/javascript; charset=utf-8',
-  '.css':'text/css; charset=utf-8', '.png':'image/png', '.svg':'image/svg+xml',
+  '.css':'text/css; charset=utf-8', '.png':'image/png', '.svg':'image/svg+xml', '.webp':'image/webp',
   '.webmanifest':'application/manifest+json; charset=utf-8', '.ico':'image/x-icon' };
 const isObject = value => value && typeof value === 'object' && !Array.isArray(value);
 const normalizedEmail = value => typeof value === 'string' ? value.trim().toLowerCase() : '';
@@ -102,7 +102,7 @@ export function createApp({ dbPath, production = false, origin = '', mailKey = '
     let decoded;
     try { decoded = decodeURIComponent(pathname); } catch { return json(res,400,{error:'地址无效'}); }
     if (decoded === '/') decoded = '/index.html';
-    const allowed = ['/index.html','/styles.css','/app.js','/data.js','/manifest.webmanifest','/sw.js'];
+    const allowed = ['/index.html','/styles.css','/app.js','/ritual.js','/data.js','/manifest.webmanifest','/sw.js'];
     if (!allowed.includes(decoded) && !/^\/(assets|icons)\/[a-zA-Z0-9_.-]+$/.test(decoded)) return json(res,404,{error:'没有找到页面'});
     const path = join(PUBLIC,decoded.slice(1));
     try {

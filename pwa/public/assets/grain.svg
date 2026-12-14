@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="172" height="172" viewBox="0 0 172 172">
+  <filter id="paper" x="0" y="0" width="1" height="1" color-interpolation-filters="sRGB">
+    <feTurbulence baseFrequency=".73" numOctaves="3" type="fractalNoise" stitchTiles="stitch"/>
+    <feColorMatrix values="0 0 0 0 .28  0 0 0 0 .16  0 0 0 0 .06  0 0 0 .145 -.045"/>
+  </filter>
+  <path filter="url(#paper)" d="M0 0h172v172H0z"/>
+</svg>

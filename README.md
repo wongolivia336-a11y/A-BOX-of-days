@@ -2,6 +2,10 @@
 
 手绘巧克力日历。PWA 版本提供邮箱账号、真实日期、可持久保存的记录，以及离线编辑和恢复同步。
 
+## 花园版
+
+[下载花园版 HTML 预览](https://github.com/wongolivia336-a11y/A-BOX-of-days/raw/main/pwa/A_Box_of_Days_Garden_Preview.html)，用浏览器打开就能试玩开盒、拆糖纸和记录心情。单文件预览的数据保存在当前浏览器。使用账号和跨设备同步请运行 [PWA](pwa/README.md)。
+
 ## 项目
 
 - [PWA 应用与后端](pwa/README.md)：本机启动、安装与 HTTPS 部署说明。

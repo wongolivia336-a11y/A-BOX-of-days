@@ -1,13 +1,9 @@
-const CACHE = 'box-days-shell-v8';
-const pad = n => String(n).padStart(2,'0');
+const CACHE = 'box-days-shell-v9';
+
 const art = [
-  'aside-clover-cloud.png','aside-ribbon.png','hero-soft.png','motif-cloud.png','motif-flower.png',
-  'wrapper-closed.png','wrapper-crumpled.png','wrapper-peel-01.png','wrapper-peel-02.png',
-  'wrapper-peel-03.png','wrapper-peel-04.png',
-  ...Array.from({length:12},(_,i)=>'choco-'+pad(i+1)+'.png'),
-  ...Array.from({length:7},(_,i)=>'doodle-'+pad(i+1)+'.png')
+  'garden-lid.webp','bonbons.webp','keepsakes.webp','paper-grain.webp'
 ];
-const shell = ['./','./index.html','./styles.css','./app.js','./data.js','./manifest.webmanifest',
+const shell = ['./','./index.html','./styles.css?v=9','./ritual.js','./app.js?v=9','./data.js','./manifest.webmanifest',
   './icons/icon-192.png','./icons/icon-512.png','./icons/icon-maskable-512.png',...art.map(name=>'./assets/'+name)];
 self.addEventListener('install',event=>{
   event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(shell)).then(()=>self.skipWaiting()));
