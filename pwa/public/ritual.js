@@ -160,11 +160,25 @@
       <span class="shimmers"><i>✧</i><i>✦</i><i>✧</i><i>✦</i><i>✦</i></span>
     </span>`;
   }
+  // A tap uses the same reversible path as a drag. Match the velocities
+  // at the seal, release and reveal so there is no stop between them.
+  const pullKeys=[[0,0,0],[.16,.106,.69],[.235,.145,.49],[.54,.53,1.68],[.805,.9,.98],[1,1,0]];
+  function tapPosition(t){
+    for(let k=1;k<pullKeys.length;k++){
+      const [end,b,vb]=pullKeys[k];
+      if(t>end)continue;
+      const [start,a,va]=pullKeys[k-1];
+      const span=end-start,u=(t-start)/span,v=1-u;
+      return a+(b-a)*u*u*(1+2*v)+span*u*v*(va*v-vb*u);
+    }
+    return 1;
+  }
   function foil(handle,{opened,progress,finish}){
     const draw=window.PaperWrap.create(handle,Number(handle.firstElementChild.dataset.paper));
     if(opened){draw(1,0);return null}
     let position=0,velocity=0,target=0,bend=0,wrist=0,frame=0,last=0,grip=null;
-    let auto=null,ignoreClick=false,dead=false;
+    let auto=null,ignoreClick=false,dead=false,press=0;
+    const motion=matchMedia('(prefers-reduced-motion: reduce)');
     const events=new AbortController();
     const on=(type,fn)=>handle.addEventListener(type,fn,{signal:events.signal});
     function schedule(){
@@ -174,27 +188,30 @@
       if(dead || !handle.isConnected)return;
       const dt=Math.min(.045,Math.max(.001,(now-last)*.001));last=now;
       const previous=position;
-      if(reduced()){
+      if(motion.matches){
         position=target;velocity=bend=0;auto=null;
       }else if(auto){
-        // Preserve an initial tactile pause and spend the most time at the seam.
         const t=clamp((now-auto.start)/auto.duration);
-        position=auto.from+(auto.to-auto.from)*(.5-.5*Math.cos(t*Math.PI));
+        const eased=auto.from===0&&auto.to===1?tapPosition(t):.5-.5*Math.cos(t*Math.PI);
+        position=auto.from+(auto.to-auto.from)*eased;
         velocity=(position-previous)/dt;
         if(t>=1){position=auto.to;velocity=0;auto=null}
       }else{
-        // Exact response of a critically damped spring. Grabbing an already
-        // moving fold carries both its displacement and velocity into the drag.
-        const rate=grip?80:target?14.5:20;
+        // Track the current grip tightly, then use a slower critically damped
+        // response to carry the hand's velocity through release.
+        const rate=grip?105:target?16.5:22;
         const dx=position-target,b=velocity+rate*dx,e=Math.exp(-rate*dt);
         position=clamp(target+(dx+b*dt)*e);
         velocity=(velocity-rate*b*dt)*e;
       }
-      bend+=(wrist-bend)*(1-Math.exp(-dt*26));
-      const still=!auto && Math.abs(position-target)<.0015 && Math.abs(velocity)<.028 && Math.abs(wrist-bend)<.11;
-      if(still){position=target;bend=wrist;velocity=0}
-      const flutter=reduced()?0:Math.min(1.8,Math.max(-1.8,velocity))*Math.sin(Math.PI*position);
-      draw(position,bend,flutter);
+      const pressure=motion.matches?0:grip?1:0;
+      press+=(pressure-press)*(1-Math.exp(-dt*34));
+      bend+=(wrist-bend)*(1-Math.exp(-dt*34));
+      const still=motion.matches || (!auto && Math.abs(pressure-press)<.01 && Math.abs(position-target)<.003 &&
+        Math.abs(velocity)<.06 && Math.abs(wrist-bend)<.11);
+      if(still){position=target;bend=motion.matches?0:wrist;velocity=0;press=pressure}
+      const flutter=motion.matches?0:Math.min(1.8,Math.max(-1.8,velocity))*Math.sin(Math.PI*position);
+      draw(position,bend,flutter,press);
       progress(position);
       if(!still){frame=requestAnimationFrame(tick);return}
       frame=0;
@@ -208,7 +225,7 @@
     function settle(to,programmatic=true){
       if(dead || (auto && auto.to===to))return;
       drop();target=to;
-      auto=programmatic && !reduced()?{start:performance.now(),duration:Math.max(180,(to?1000:560)*Math.abs(to-position)),from:position,to}:null;
+      auto=programmatic && !motion.matches?{start:performance.now(),duration:Math.max(180,(to?1120:560)*Math.abs(to-position)),from:position,to}:null;
       if(!auto)velocity=Math.max(-3,Math.min(3,velocity));
       schedule();
     }
@@ -217,8 +234,9 @@
       ignoreClick=false;auto=null;
       const travel=Math.max(110,Math.min(173,handle.clientHeight*.61));
       grip={id:e.pointerId,x:e.clientX,y:e.clientY,lastY:e.clientY,time:e.timeStamp,speed:0,start:position,tilt:bend,moved:false,travel};
-      target=position;
+      target=position;velocity=0;
       handle.setPointerCapture(e.pointerId);handle.classList.add('held');
+      schedule();
     });
     function sample(e){
       const dx=e.clientX-grip.x,dy=grip.y-e.clientY;
@@ -238,11 +256,13 @@
     on('pointerup',e=>{
       if(e.pointerId!==grip?.id)return;
       sample(e);
-      const {moved,speed}=grip;
+      const {moved,speed,travel}=grip;
       drop();
       if(!moved)return;
       ignoreClick=true;
-      settle((target>=.48 && speed>-.5)||(target>.17 && speed>.55)?1:0,false);
+      const open=target>=.48 && speed>-.5 || target>.17 && speed>.55;
+      velocity=velocity*.42+speed*580/travel;
+      settle(open?1:0,false);
     });
     const cancel=e=>{
       if(e.pointerId!==grip?.id)return;

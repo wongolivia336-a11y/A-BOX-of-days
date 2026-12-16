@@ -18,12 +18,7 @@
     ['漂流茶杯群岛','把时间泡进一杯温暖的茶','#baccf5'],
     ['礼物盒歌剧院','藏在幕布后的小惊喜','#e9c1d6']
   ];
-  const FLAVORS={
-    cocoa:{label:'可可',body:'#7c4b40',light:'#b98272',edge:'#79524b',swatch:'#805244'},
-    milk:{label:'牛奶',body:'#bd8266',light:'#e3af8c',edge:'#9b705a',swatch:'#c08b70'},
-    white:{label:'白巧',body:'#f0d8b8',light:'#fff0d8',edge:'#ba9e86',swatch:'#f3dfc4'}
-  };
-  const MOODS=['轻快','暖融融','慢慢来','有点苦','亮晶晶','说不清'];
+  const mood=window.BoxMood;
   const $=s=>document.querySelector(s), $$=s=>Array.from(document.querySelectorAll(s));
   const pad=n=>String(n).padStart(2,'0'), esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const dt=(m,d)=>`${YEAR}-${pad(m+1)}-${pad(d)}`;
@@ -35,9 +30,10 @@
   let state=window.BoxData.blank(),month=initialDate.getMonth(),page='calendar',overlay=null,draft=null,toastTimer=0;
   const main=$('#pageContent'),root=$('#overlayRoot');
   const islandBtn=$('#dayIsland'),phoneAppScroll=$('#phoneAppScroll');
-  const ISLAND_MOOD_COLORS={'轻快':'#cce8a3','暖融融':'#f2c988','慢慢来':'#b9d5e5','有点苦':'#b99e92','亮晶晶':'#f3b9c6','说不清':'#d2c0e5'};
   function islandDate(key){return `${Number(key.slice(5,7))}月${Number(key.slice(8,10))}日`}
-  function setSavedIsland(){const mood=draft?.mood||'';setIsland('saved',{key:overlay?.key,subtitle:mood?`心情：${mood}`:'这颗已经放进回味',color:ISLAND_MOOD_COLORS[mood]||'#d9c895'})}
+  function setSavedIsland(){
+    setIsland('saved',{key:overlay?.key,subtitle:draft.mood?'心情：'+draft.mood:'这颗已经放进回味',color:mood.accent(draft.softness)});
+  }
   function save(){
     if(data.save(state))return true;
     if(data.cache)state=structuredClone(data.cache.current);
@@ -48,7 +44,7 @@
 
   const {animate, enter, lid, foilScene, foil}=window.BoxRitual;
   const nav=$('.bottom-nav'), sections=['calendar','anticipation','memories'];
-  let boxOpen=true,boxMotion=null,foilMotion=null,returnFocus=null;
+  let boxOpen=true,boxMotion=null,foilMotion=null,moodMotion=null,returnFocus=null;
   function choco(d,cls=''){
     const i=(d+11)%12;
     return `<span class="bonbon ${cls}" aria-hidden="true" style="background-position:${i%4*100/3}% ${Math.floor(i/4)*50}%"></span>`;
@@ -234,7 +230,7 @@
       <div class="wishes-list">${cards||'<p class="under-note">到那一天，拆开糖纸，读到此刻写下的话。</p>'}</div>
       <button class="outline-pencil-btn" type="button" data-goal-new>＋ 留一份随时可领的奖励</button></section>`;
   }
-  function memories(){const entries=Object.entries(state.records).sort((a,b)=>b[0].localeCompare(a[0]));return `<section class="inner-page"><div class="inner-kicker">03 &nbsp; / &nbsp; LITTLE MEMORIES</div><h1>有些日子，<br/><i>值得回味。</i></h1><p class="section-copy">每一颗，都藏着那天的心情。</p><div class="memory-hero"><span class="vignette kitten"></span><div class="memory-count"><b>${entries.length}</b><span>颗小小的珍藏</span></div></div><div class="memory-list">${entries.map(([key,item])=>{const d=Number(key.slice(-2));return `<button type="button" class="memory-entry" data-date="${key}"><span class="memory-piece">${choco(d)}</span><span class="memory-words"><small>${Number(key.slice(5,7))}月 ${d}日 · ${key.slice(0,4)}</small><b>${esc(item.mood||'今天的一颗巧克力')}</b><span>${esc(item.note||`${FLAVORS[item.flavor]?.label||'牛奶'} · 夹心 ${Math.round(item.softness??55)}/100`)}</span></span><span class="entry-arrow">↗</span></button>`}).join('')||'<p class="under-note">盒子里还是空的，去挑一颗吧。</p>'}</div><button class="outline-pencil-btn" type="button" data-nav="calendar">再去打开一颗 ↗</button></section>`}
+  function memories(){const entries=Object.entries(state.records).sort((a,b)=>b[0].localeCompare(a[0]));return `<section class="inner-page"><div class="inner-kicker">03 &nbsp; / &nbsp; LITTLE MEMORIES</div><h1>有些日子，<br/><i>值得回味。</i></h1><p class="section-copy">每一颗，都藏着那天的心情。</p><div class="memory-hero"><span class="vignette kitten"></span><div class="memory-count"><b>${entries.length}</b><span>颗小小的珍藏</span></div></div><div class="memory-list">${entries.map(([key,item])=>{const d=Number(key.slice(-2));return `<button type="button" class="memory-entry" data-date="${key}"><span class="memory-piece">${choco(d)}</span><span class="memory-words"><small>${Number(key.slice(5,7))}月 ${d}日 · ${key.slice(0,4)}</small><b>${esc(item.mood||'今天的一颗巧克力')}</b><span>${esc(item.note||mood.taste(item))}</span></span><span class="entry-arrow">↗</span></button>`}).join('')||'<p class="under-note">盒子里还是空的，去挑一颗吧。</p>'}</div><button class="outline-pencil-btn" type="button" data-nav="calendar">再去打开一颗 ↗</button></section>`}
 
   function show(type,details={}){
     $('.closing-paper')?.remove();
@@ -246,6 +242,8 @@
   }
   function close(keepIsland=false,immediate=false){
     if(!overlay)return;
+    moodMotion?.dispose();
+    moodMotion=null;
     foilMotion?.dispose();
     foilMotion=null;
     const sheet=root.querySelector('.sheet');
@@ -302,7 +300,7 @@
     const sameDay=wishes().filter(([,g])=>g.paper && g.date===key);
     const [letterId,gift]=(chosenId?sameDay.find(([id])=>id===chosenId):sameDay.find(([,g])=>!g.revealed)||sameDay[0])||[];
     const original=structuredClone(state.records[key]??null),opened=gift?gift.revealed:state.opened[key];
-    draft=structuredClone(original||{flavor:'milk',softness:55,mood:'',note:'',favorite:false});
+    draft=structuredClone(original||{flavor:'milk',softness:50,mood:'',note:'',favorite:false});
     setIsland('day',{key,item:gift,open:opened});
     show('day',{key,original,letterId,gift:structuredClone(gift),step:opened?'revealed':'sealed'});
   }
@@ -332,7 +330,7 @@
       <button type="button" class="gentle-link" data-close>等会儿再拆</button>`;
     const next=wishes().find(([id,g])=>id!==overlay.letterId&&g.paper&&!g.revealed&&g.date===key);
     return `${letter}<p class="tender-copy">${gift?'这一颗，是过去的你送来的。':`这一颗，留给${key===TODAY?'今天':islandDate(key)}的你。`}</p>
-      <button type="button" class="yellow-pencil-btn" data-edit>${overlay.original?'看看这天的记录':'调配这天的味道'} ↗</button>
+      <button type="button" class="yellow-pencil-btn" data-edit>${overlay.original?'看看这天的记录':'记下这天的心情'} ↗</button>
       <div class="secondary-actions">
         <button type="button" class="gentle-link" data-replay>再拆一次</button>
         ${next?`<button type="button" class="gentle-link" data-letter="${esc(next[0])}">拆下一颗惊喜</button>`:
@@ -390,14 +388,18 @@
       const actions=swapDayActions(true);
       if(gift){
         animate(actions.querySelector('.gift-slip'),[
-          {opacity:0,transform:'perspective(440px) translateY(-42px) rotateX(-74deg) scale(.84)'},
-          {opacity:1,transform:'perspective(440px) translateY(3px) rotateX(4deg)',offset:.76},
+          {opacity:0,transform:'perspective(480px) translateY(-38px) rotateX(-76deg) scale(.88)'},
+          {opacity:1,transform:'perspective(480px) translateY(3px) rotateX(6deg)',offset:.68},
+          {opacity:1,transform:'perspective(480px) translateY(-1px) rotateX(-1deg)',offset:.87},
           {opacity:1,transform:'none'}
-        ],650);
+        ],590,{delay:105,fill:'backwards',easing:'cubic-bezier(.27,.62,.31,1)'});
       }else enter(actions);
       animate(handle.querySelector('.bonbon-core .bonbon'),[
-        {transform:'scale(.98)'},{transform:'translateY(-3px) scale(1.05)',offset:.42},{transform:'none'}
-      ],360);
+        {transform:'none'},
+        {transform:'translateY(-5px) rotate(-2deg) scale(1.045)',offset:.39},
+        {transform:'translateY(1px) rotate(.7deg) scale(.993)',offset:.76},
+        {transform:'none'}
+      ],435,{easing:'ease-in-out'});
       setIsland('revealed',{key,item:gift});
       if(advanceFocus)actions.querySelector('[data-edit]').focus({preventScroll:true});
     }});
@@ -415,13 +417,6 @@
     enter(actions);
     handle.focus({preventScroll:true});
   }
-  const clamp=(n,min=0,max=1)=>Math.max(min,Math.min(max,n));
-  const mix=(a,b,t)=>{const x=parseInt(a.slice(1),16),y=parseInt(b.slice(1),16),c=[16,8,0].map(s=>Math.round(((x>>s)&255)*(1-t)+((y>>s)&255)*t).toString(16).padStart(2,'0'));return `#${c.join('')}`};
-  const softness=n=>clamp(Number(n)/100);
-  function fillingPath(n){const t=softness(n),wide=10+12*t,low=109+17*t,bulge=14+15*t;return `M146 62 C ${159-5*t} ${49-10*t},${211+wide} ${50-5*t},${226+bulge} ${76+2*t} C ${238+bulge} ${98+10*t},${226+bulge} ${low+7*t},207 ${low} C ${178-7*t} ${low+4*t},${153-10*t} ${101+13*t},146 62Z`}
-  function dripPath(n){const t=softness(n),length=2+27*t;return `M220 105 Q ${231+7*t} ${117+length*.42} ${220+3*t} ${121+length} Q ${216+2*t} ${128+length} ${212+4*t} ${121+length*.78} Q ${208+6*t} ${115+length*.42} 215 112`}
-  function chocolateSvg(){const f=FLAVORS[draft.flavor],t=softness(draft.softness),cream=mix('#d8c69f','#f29aaa',t),creamLight=mix('#eee2c7','#ffd0c3',t),creamDeep=mix('#b99e79','#d96e91',t);return `<svg class="cross-section" viewBox="0 0 300 170" role="img" aria-label="可调节外壳和夹心的巧克力切面"><defs><linearGradient id="shellGrad" x1="0" y1="0" x2=".9" y2="1"><stop id="shellTop" stop-color="${f.light}"/><stop id="shellBottom" offset="1" stop-color="${f.body}"/></linearGradient><linearGradient id="creamGrad" x1="0" x2=".8" y1="0" y2="1"><stop id="creamTop" stop-color="${creamLight}"/><stop id="creamMid" offset=".6" stop-color="${cream}"/><stop id="creamBottom" offset="1" stop-color="${creamDeep}"/></linearGradient></defs><path id="shellBody" d="M34 85C30 61 52 37 82 27C107 13 171 22 202 31Q253 39 266 80Q284 117 248 131Q214 153 151 148L71 136Q33 120 34 85Z" fill="url(#shellGrad)" stroke="${f.edge}" stroke-width="2.5" stroke-linejoin="round"/><path id="shellGlint" d="M44 78Q78 35 134 36Q161 34 175 45" fill="none" stroke="${f.light}" stroke-width="7" opacity=".55" stroke-linecap="round"/><path id="shellRim" d="M139 53C154 25 232 27 256 68C281 117 233 140 197 137C163 134 127 99 139 53Z" fill="${f.light}" stroke="${f.edge}" stroke-width="2"/><g id="fillingGroup"><path id="filling" d="${fillingPath(draft.softness)}" fill="url(#creamGrad)" stroke="${f.edge}" stroke-width="1.6"/><path id="fillingSheen" d="M160 74 Q178 60 204 61" fill="none" stroke="#fffaf0" stroke-width="${1.5+3.5*t}" stroke-linecap="round" opacity="${.02+.76*t}"/><path id="drip" d="${dripPath(draft.softness)}" fill="${mix('#d8c69f','#efa0b2',t)}" stroke="${f.edge}" stroke-width="1.5" opacity="${.9*Math.pow(t,2.1)}"/></g><path d="M157 72Q173 59 209 57" fill="none" stroke="#fff8e9" stroke-width="4" opacity=".75" stroke-linecap="round"/><g fill="#fff4de" opacity="${.55-.32*t}"><circle cx="170" cy="83" r="3"/><circle cx="196" cy="101" r="2.7"/><circle cx="217" cy="95" r="2"/></g></svg>`}
-
   function dayBody(){
     if(overlay.step!=='editing'){
       const d=Number(overlay.key.slice(-2)),revealed=overlay.step==='revealed';
@@ -431,13 +426,24 @@
         </button>
       </div><div class="day-actions">${dayActions(revealed)}</div>`;
     }
-      return `<div class="flavor-lab"><div class="mini-step">01 &nbsp; 选外壳口味 <span>喜欢哪一种都好</span></div><div class="flavor-buttons">${Object.entries(FLAVORS).map(([k,v])=>`<button type="button" class="flavor" data-flavor="${k}" aria-pressed="${draft.flavor===k}"><span class="flavor-visual" style="--choco-color:${v.swatch}"></span><span>${v.label}</span></button>`).join('')}</div><div class="material-stage"><span class="material-star">✧</span>${chocolateSvg()}<span class="material-caption">a little chocolate, just for you</span></div><div class="mini-step slider-label">02 &nbsp; 推一推夹心 </div><div class="slider-material"><input id="softness" type="range" min="0" max="100" step="any" value="${draft.softness}" aria-label="夹心质地：从硬脆哑光连续调整到柔软流心" aria-valuetext="硬脆至流心之间，当前 ${Math.round(draft.softness)}%" style="--value:${draft.softness}%;--material-color:${mix('#d8c69f','#efa0b2',softness(draft.softness))}"/></div><div class="slider-anchors"><span><i aria-hidden="true">✧</i> 硬脆 · 哑光</span><span>柔软 · 流心 <i aria-hidden="true">✧</i></span></div></div><div class="mini-step emotion-step">03 &nbsp; 今天更像哪种感觉？ <span>可选</span></div><div class="moods">${MOODS.map(x=>`<button type="button" data-mood="${x}" aria-pressed="${draft.mood===x}">${x}</button>`).join('')}</div><div class="mini-step emotion-step">04 &nbsp; 写给自己一句话 <span>可选</span></div><textarea id="moodNote" maxlength="80" placeholder="今天有什么想记住的小事吗？">${esc(draft.note)}</textarea><button type="button" class="yellow-pencil-btn save-entry" data-save>收进「回味」♡</button><button type="button" class="gentle-link" data-close>不写也没关系，回盒历</button>`
+    return `<div class="mood-editor">
+      <canvas class="mood-piece" width="640" height="360" aria-hidden="true"></canvas>
+      <div class="mood-word" aria-hidden="true"></div>
+      <div class="mood-scale">
+        <input id="softness" type="range" min="0" max="100" step="0.1" aria-label="这天的心情，从低落到愉悦">
+        ${choco(Number(overlay.key.slice(-2)),'mood-token')}
+        <div class="mood-ends" aria-hidden="true"><span>低落</span><span>愉悦</span></div>
+      </div>
+      <label class="mood-line" for="moodNote">写给自己一句话 <small>可选</small></label>
+      <textarea id="moodNote" rows="2" maxlength="80" placeholder="有什么想记住的小事吗？">${esc(draft.note)}</textarea>
+      <button type="button" class="yellow-pencil-btn save-entry" data-save>收进「回味」♡</button>
+    </div>`;
   }
   function draw(){
     if(!overlay)return;
     const editing=overlay.step==='editing';
     const title=overlay.type==='widget'?'主屏幕小组件':overlay.type==='months'?'十二个小世界':overlay.type==='goal'?(overlay.initial.paper?'封一颗给未来的自己':'留一份小小期待'):
-      overlay.type==='future'?'还没到拆开的日子':editing?'调配这天的味道':overlay.gift?.title||`${islandDate(overlay.key)}的巧克力`;
+      overlay.type==='future'?'还没到拆开的日子':editing?(overlay.key===TODAY?'今天':'那天')+'的心情是什么味道？':overlay.gift?.title||`${islandDate(overlay.key)}的巧克力`;
     const body=overlay.type==='widget'?'<div class="widget-body">'+home.markup()+'</div>':overlay.type==='months'?picker():overlay.type==='goal'?goalBody():overlay.type==='future'?future():dayBody();
     const prev=root.querySelector('.sheet');
     if(!prev)root.innerHTML=`<div class="overlay-scrim" data-close></div>
@@ -448,19 +454,25 @@
     const sheet=root.querySelector('.sheet'),content=sheet.querySelector('.sheet-content');
     const oldHeight=prev?.offsetHeight;
     const oldTop=sheet.scrollTop;
+    const origin=editing&&!reduced()?sheet.querySelector('.bonbon-core .bonbon')?.getBoundingClientRect():null;
     sheet.classList.toggle('has-letter',!!overlay.gift&&!editing);
     sheet.dataset.view=editing?'editor':overlay.type;
+    sheet.querySelector('.sheet-small').textContent=editing?'A BOX OF DAYS　·　'+islandDate(overlay.key):'A BOX OF DAYS　✴';
+    moodMotion?.dispose();
     content.innerHTML=`<h2 id="sheetTitle" class="sheet-title">${esc(title)}</h2>${body}`;
     bindPaper();
     sheet.scrollTop=editing?0:oldTop;
+    moodMotion=editing?mood.mount(content,draft):null;
     if(prev){
       const dy=sheet.offsetHeight-oldHeight;
+      if(origin){
+        moodMotion.arrive(origin,dy);
+        for(const el of content.querySelectorAll('.sheet-title,.mood-editor > :not(.mood-scale,.mood-word),.mood-ends'))enter(el);
+      }else enter(content);
       if(dy)animate(sheet,[{transform:`translateY(${dy}px)`},{transform:'none'}],330);
-      enter(content);
     }
     root.querySelector('.close-sheet')?.focus({preventScroll:true});
   }
-  function redrawCutaway(){if(!draft||!overlay||overlay.step!=='editing')return;const s=root.querySelector('.cross-section'),f=FLAVORS[draft.flavor],t=softness(draft.softness);if(!s)return;s.querySelector('#shellTop').setAttribute('stop-color',f.light);s.querySelector('#shellBottom').setAttribute('stop-color',f.body);s.querySelector('#shellBody').setAttribute('stroke',f.edge);s.querySelector('#shellRim').setAttribute('fill',f.light);s.querySelector('#shellRim').setAttribute('stroke',f.edge);s.querySelector('#filling').setAttribute('d',fillingPath(draft.softness));s.querySelector('#filling').setAttribute('stroke',f.edge);s.querySelector('#creamTop').setAttribute('stop-color',mix('#eee2c7','#ffd0c3',t));s.querySelector('#creamMid').setAttribute('stop-color',mix('#d8c69f','#f29aaa',t));s.querySelector('#creamBottom').setAttribute('stop-color',mix('#b99e79','#d96e91',t));s.querySelector('#fillingSheen').setAttribute('stroke-width',1.5+3.5*t);s.querySelector('#fillingSheen').setAttribute('opacity',.02+.76*t);s.querySelector('#drip').setAttribute('d',dripPath(draft.softness));s.querySelector('#drip').setAttribute('fill',mix('#d8c69f','#efa0b2',t));s.querySelector('#drip').setAttribute('opacity',.9*Math.pow(t,2.1));s.querySelector('#shellGlint').setAttribute('stroke',f.light);s.querySelector('#drip').setAttribute('stroke',f.edge);s.querySelectorAll('g[fill="#fff4de"]')[0].setAttribute('opacity',.55-.32*t);root.querySelectorAll('[data-flavor]').forEach(el=>el.setAttribute('aria-pressed',String(el.dataset.flavor===draft.flavor)));const slider=root.querySelector('#softness');if(slider){slider.style.setProperty('--value',draft.softness+'%');slider.style.setProperty('--material-color',mix('#d8c69f','#efa0b2',t));slider.setAttribute('aria-valuetext',`硬脆至流心之间，当前 ${Math.round(draft.softness)}%`)}}
   const sameValue=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
   let pendingEditConflict=null;
   function tryEdit(group,key,original,proposed,commit){
@@ -529,8 +541,6 @@
     if(btn.hasAttribute('data-replay')){replay();return}
     if(btn.hasAttribute('data-edit')){overlay.step='editing';draw();return}
     if(btn.hasAttribute('data-favorite')){saveDay();return}
-    if(btn.hasAttribute('data-flavor')){draft.flavor=btn.dataset.flavor;redrawCutaway();return}
-    if(btn.hasAttribute('data-mood')){draft.mood=draft.mood===btn.dataset.mood?'':btn.dataset.mood;root.querySelectorAll('[data-mood]').forEach(el=>el.setAttribute('aria-pressed',String(el.dataset.mood===draft.mood)));return}
     if(btn.hasAttribute('data-save')){draft.note=(root.querySelector('#moodNote')?.value||'').trim();saveDay()}
   }
 
@@ -551,15 +561,7 @@
   }
   document.addEventListener('click',e=>{const btn=e.target.closest('button');if(!btn)return;if(!accountScreen.hidden||btn.closest('.closing-paper')||overlay&&!root.contains(btn))return;actionButton(btn)});
   root.addEventListener('click',e=>{if(e.target.matches('.overlay-scrim'))close()});
-  root.addEventListener('input',e=>{if(e.target.id==='softness'){draft.softness=Number(e.target.value);redrawCutaway()}if(e.target.id==='moodNote')draft.note=e.target.value});
-  const setFillingPress=pressed=>root.querySelector('.material-stage')?.classList.toggle('is-pressing',pressed);
-  const rangeKeys=['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home','End','PageDown','PageUp'];
-  root.addEventListener('pointerdown',e=>{if(e.target.id==='softness')setFillingPress(true)});
-  root.addEventListener('pointerup',e=>{if(e.target.id==='softness')setFillingPress(false)});
-  root.addEventListener('pointercancel',e=>{if(e.target.id==='softness')setFillingPress(false)});
-  root.addEventListener('keydown',e=>{if(e.target.id==='softness'&&rangeKeys.includes(e.key))setFillingPress(true)});
-  root.addEventListener('keyup',e=>{if(e.target.id==='softness')setFillingPress(false)});
-  root.addEventListener('focusout',e=>{if(e.target.id==='softness')setFillingPress(false)});
+  root.addEventListener('input',e=>{if(e.target.id==='moodNote')draft.note=e.target.value});
   root.addEventListener('change',e=>{if(e.target.id==='goalActive')root.querySelector('#goalFields').hidden=!e.target.checked});
   root.addEventListener('change',event=>{
     if(event.target.id!=='widgetPick')return;
@@ -712,7 +714,7 @@
     if(group==='opened')return value?'已拆开':'未拆开';
     if(group==='goals')return [value.active?value.title:'随时可领取',value.date,
       value.paper&&!value.revealed?'纸条已封好':value.reward].filter(Boolean).join(' · ');
-    return [value.mood||'未选择心情',FLAVORS[value.flavor]?.label||value.flavor,'夹心 '+Math.round(value.softness??55),value.note||'没有文字'].join(' · ');
+    return [value.mood||'未选择心情',mood.taste(value),value.note||'没有文字'].join(' · ');
   }
   function editConflictView(item){
     accountScreen.dataset.view='edit-conflict';

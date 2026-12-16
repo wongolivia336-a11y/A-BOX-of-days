@@ -12,16 +12,16 @@
 
   // Calibrate the visible edge's travel instead of interpolating angles.
   // A paper flap otherwise barely lifts during the first part of a slow pull.
-  function project(v,p,wave){
-    const turn=smooth(0,1,p*1.52-(1-v)*.52);
-    return turn*(1.91+.09*Math.sin(v*8))+.23*wave*Math.sin(v*5);
+  function project(v,p){
+    const turn=smooth(0,1,(p-(1-v)*.58)/.42);
+    return turn*(1.94+.085*Math.sin(v*8));
   }
   const projection=new Float32Array(129);
   for(let i=0;i<projection.length;i++){
     const t=i/128;
     let travel=0;
     for(let j=1;j<=24;j++){
-      const a=project(j/24,t,Math.sin(pi*t));
+      const a=project(j/24,t);
       travel+=1-Math.cos(a)+.075*Math.sin(a);
     }
     projection[i]=Math.max(travel,projection[i-1]||0);
@@ -116,9 +116,10 @@
     }
     function wing(side,p,ripple){
       c.save();c.translate(180,139);c.scale(side,1);c.translate(96+33*p,0);
-      const h=68+7*p;
+      c.rotate(Math.sin(pi*p)*(.074+side*ripple*.042));
+      const h=68+7*p+4*Math.sin(pi*p);
       const folds=[[-34,-h+6],[0,-h],[35,-h+2-9*p]];
-      for(let i=1;i<=18;i++)folds.push([35-(i%2?6:0)+3*Math.sin(i*.8+ripple)*p,-h+(2*h*i/18)+p*6*(i/9-1)]);
+      for(let i=1;i<=18;i++)folds.push([35-(i%2?6:0)+3*Math.sin(i*.8+ripple*.45)*p,-h+(2*h*i/18)+p*6*(i/9-1)]);
       folds.push([0,h],[-34,h-6],[-46+p*22,5]);
       shape(c,folds,gradient(c,-27,0,34,5,[line,cream,tint,cream,tint]),line);
       for(let i=0;i<9;i++){
@@ -129,99 +130,158 @@
       shape(c,folds,gr);
       c.restore();
     }
-    // Integrate a strip of paper along its arc length. The free edge curls
-    // first. z controls projection, underside shading and the seal's angle.
     function fold(dir,p,bend,flutter){
-      const rows=[],slices=24,len=dir===1?105:89;
-      let y=139-dir*68,z=0;
-      for(let j=0;j<=slices;j++){
-        const v=j/slices;
-        const angle=project(v,p,Math.sin(pi*p))+flutter*v*.03;
-        if(j){
-          y+=dir*len/slices*Math.cos(angle);
-          z+=len/slices*Math.sin(angle);
+      const slices=24,cols=24,len=dir===1?105:89;
+      const wave=Math.sin(pi*p), step=len/slices;
+      const bands=Array.from({length:slices+1},()=>[]);
+      const roll=[],angles=[];
+      // Each vertical strip keeps its length. The centre is pulled before
+      // the corners, and pulling off-axis shifts the crest across the sheet.
+      for(let k=0;k<=cols;k++){
+        const u=k*2/cols-1;
+        const phase=clamp(p+wave*(.042-.083*u*u-dir*bend*u*.0037));
+        let y=139-dir*68,z=0,crest=0;
+        for(let j=0;j<=slices;j++){
+          const v=j/slices;
+          const angle=project(v,phase)+flutter*v*.043;
+          if(j){
+            y+=dir*step*Math.cos(angle);
+            z+=step*Math.sin(angle);
+          }
+          const skew=bend*v*(1-p);
+          const w=96+25*p+z*.09;
+          const x=180+u*w+skew+dir*wave*v*3+u*wave*Math.sin(v*5+u*3)*2;
+          const bow=dir*u*u*(v*v*(18-27*p)+wave*v*5);
+          const crease=p*(1.4+v)*Math.sin(u*11+v*3+dir);
+          const py=y-bow+crease-dir*.075*z+u*(skew*.24+dir*flutter*v*.95);
+          bands[j].push([x,py]);
+          const prev=bands[crest][k][1];
+          if((py-prev)*dir>0)crest=j;
+          if(k===cols/2)angles.push(angle);
         }
-        const wave=Math.sin(pi*p), skew=bend*v*(1-p);
-        rows.push({y,z,v,angle,w:96+25*p+z*.09,dx:skew+dir*wave*v*3,
-          bow:dir*(v*v*(18-27*p)+wave*v*8),tilt:skew*.49+dir*flutter*v*1.1});
+        roll.push(crest);
       }
-      const point=(j,u)=>{
-        const row=rows[j],{v,w,dx,y,bow,tilt,z}=row;
-        const ripple=p*(1.4+v)*Math.sin(u*11+v*3+dir);
-        return [180+dx+u*w,y-bow*u*u+tilt*u+ripple-dir*.075*z];
-      };
-      const cross=j=>Array.from({length:21},(_,k)=>point(j,k*.1-1));
-      const bands=rows.map((_,j)=>cross(j));
-      const last=bands[slices],start=bands[0],shapePath=start.concat(last.slice().reverse());
-      const turn=smooth(.36,.85,p);
+      const start=bands[0],last=bands[slices];
+      const ridge=roll.map((j,k)=>bands[j][k]);
+      const turn=smooth(1.26,1.94,angles[slices]);
       c.save();
-      if(dir===1){
-        c.save();c.translate(0,2+8*Math.sin(pi*p));
-        shape(c,shapePath,'rgba(117,74,75,'+(.16*(1-p))+')');c.restore();
-      }
-      // Draw only the visible surface of each strip, including its turning edge.
-      for(let j=1;j<=slices;j++){
-        const theta=rows[j].angle;
-        const underside=Math.cos(theta)<0;
-        const face=underside?'#fff2ca':cream;
-        const strip=bands[j-1].concat(bands[j].slice().reverse());
-        shape(c,strip,face,face,.95);
-        if(underside){
-          shape(c,strip, j%5<2?'#ebb9624d':'#fffefa8a');
-        }else{
-          if(j%6<3) shape(c,strip,tint+'b5',tint+'80',.5);
-          const gloss=Math.max(0,Math.sin(theta*2.6));
-          if(gloss>0)shape(c,strip,'rgba(255,255,255,'+(gloss*.65)+')');
-          const depth=Math.pow(Math.sin(theta),5);
-          if(depth>0)shape(c,strip,'rgba(139,90,86,'+(depth*.19)+')');
+      // A narrow contact line grows softer as the flap rises. It stays on
+      // the surface below the roll, including when the pull is reversed.
+      if(p<.97){
+        for(let n=3;n>=1;n--){
+          const shade=ridge.map(([x,y])=>[x,y+dir*n*(1.4+wave*3.6)]);
+          shape(c,ridge.concat(shade.reverse()),'rgba(115,61,61,'+((1-smooth(.5,.97,p))*.062)+')');
         }
       }
-      function trail(u){return rows.map((_,j)=>point(j,u))}
-      if(turn<1){
-        c.globalAlpha=1-turn;
-        for(let k=0;k<12;k++){
-          const u=k/6-1;
-          shape(c,trail(u).concat(trail(u+.079).reverse()),tint+'99');
-          shape(c,trail(u+.102),null,line+'60',.52);
-          if(k%2)for(const j of [5,15]){
-            const [x,y]=point(j,u+.07);
-            spark(c,x,y,3.6*(1-turn),'#fffdf1');
+      // Paint face strips from hinge to rim. A moving highlight precedes
+      // the bend. The reverse side occludes the checks as the lip rolls up.
+      const trail=(k,other=0)=>bands.map(row=>{
+        if(!other)return row[k];
+        const [x,y]=row[k], [a,b]=row[k+1];
+        return [x+(a-x)*other,y+(b-y)*other];
+      });
+      function check(){
+        const to=1-smooth(.64,.97,p);
+        if(!to)return;
+        c.globalAlpha=to;
+        for(let k=0;k<cols;k+=2){
+          shape(c,trail(k).concat(trail(k+1).reverse()),tint+'9c');
+          shape(c,trail(k+1,.25),null,line+'61',.56);
+          if(k%4)for(const j of [5,15]){
+            if(j>roll[k])continue;
+            const [x,y]=bands[j][k+1];
+            spark(c,x,y,3.4*(1-smooth(.6,1.58,angles[j])),'#fffdf5');
           }
         }
         c.globalAlpha=1;
       }
-      const ridge=rows.findIndex(t=>t.angle>pi/2);
-      const maxRow=ridge<0?slices:Math.max(1,ridge);
-      const boundary=start.concat(bands[maxRow].slice().reverse());
-      shape(c,boundary,gr,line+'ba',.78);
-      for(const side of [-1,1]){
-        shape(c,[point(0,side),point(6,side*.76),point(4,side*.98)],ink+'20');
-        shape(c,[point(0,side),point(9,side*.8),point(3,side*.94)],'#ffffff7a');
+      let checked=false;
+      for(let j=1;j<=slices;j++){
+        const theta=angles[j];
+        const reverse=smooth(1.38,1.77,theta);
+        if(!checked&&theta>=pi/2){check();checked=true}
+        const strip=bands[j-1].concat(bands[j].slice().reverse());
+        if(reverse<1){
+          shape(c,strip,cream,cream,.9);
+          if(j%6<3)shape(c,strip,tint+'b5',tint+'88',.5);
+          const gloss=Math.max(0,Math.sin(theta*2.75));
+          if(gloss>0)shape(c,strip,'rgba(255,255,255,'+(gloss*.66)+')');
+          const depth=Math.pow(Math.sin(theta),5);
+          if(depth>0)shape(c,strip,'rgba(139,90,86,'+(depth*.23)+')');
+        }
+        if(reverse>0){
+          c.globalAlpha=reverse;
+          shape(c,strip,'#fff3d6','#fff3d6',.95);
+          const band=.5+.5*Math.sin(j*1.26+.6);
+          shape(c,strip,'rgba(235,185,98,'+(.06+band*.19)+')');
+          c.globalAlpha=1;
+        }
       }
-      shape(c,last,null,'#be906c',1.4);
-      shape(c,bands[slices-1],null,'#fff5cb',2);
-      if(ridge>0 && ridge<slices){
-        shape(c,bands[ridge],null,'#c89769',1.25);
-        shape(c,bands[ridge-1],null,'#fffcdf',1.6);
+      if(!checked)check();
+      for(const side of [0,cols]){
+        const s=side?1:-1;
+        shape(c,[start[side],bands[6][side-s*3],bands[4][side]],ink+'1a');
+        shape(c,[start[side],bands[9][side-s*2],bands[3][side]],'#ffffff82');
       }
-      if(dir===1 && p<.76){
-        const t=rows[19],pos=point(19,0);
-        c.globalAlpha=1-smooth(.42,.74,p);
-        sticker(c,pos[0],pos[1],Math.max(.08,Math.cos(t.angle)),bend*.011-.14+p*.36,palettes[tone],gr);
+      shape(c,start.concat(ridge.slice().reverse()),gr,line+'99',.75);
+      if(turn>0){
+        c.globalAlpha=turn;
+        const edge=ridge.concat(last.slice().reverse());
+        shape(c,edge,gradient(c,55,0,305,0,['#cc925630','#fffefa93','#d89e530c','#ffffedce','#c79b633a']));
+        shape(c,edge,gr);
+        shape(c,ridge,null,'#ca936a',1.25);
+        shape(c,ridge.map(([x,y])=>[x,y-dir*1.6]),null,'#fffcdf',1.75);
+        c.globalAlpha=1;
+      }
+      shape(c,last,null,'#bc8c65',1.28);
+      shape(c,bands[slices-1],null,'#fff7d9',1.9);
+      c.restore();
+    }
+    function peelSeal(p,bend,flutter,press){
+      const lift=smooth(0,.17,p),away=smooth(.16,.73,p);
+      const arc=Math.sin(pi*away),land=smooth(.56,.77,p);
+      const x=180+bend*(.88+.4*lift)*(1-away)-away*122;
+      const y=154.2-24*lift-64*away-55*arc-press*2.2;
+      const tilt=bend*.013*(1-away)-.14+lift*.3-away*.79+flutter*.048;
+      const sy=1-lift*.18-.32*arc-press*.07+.18*land;
+      c.save();
+      c.translate(x,y);
+      c.rotate(tilt);
+      const scale=1+.08*arc-.26*away;
+      c.scale(scale,scale);
+      // Only the loose edge casts a shadow at the start of a pull.
+      c.globalAlpha=1-smooth(.16,.32,p)+land*.58;
+      const shade=c.createRadialGradient(1,6,3,1,6,28);
+      shade.addColorStop(0,'#91594c82');shade.addColorStop(1,'#91594c00');
+      c.save();c.translate(0,2+lift*9*(1-land));c.scale(1,.82);
+      c.fillStyle=shade;c.fillRect(-29,-23,60,60);c.restore();
+      c.globalAlpha=1;
+      c.scale(1+.05*lift-.04*press,1);
+      sticker(c,0,0,sy,0,palettes[tone],gr);
+      if(lift>0&&land<1){
+        c.globalAlpha=lift*(1-land)*.9;
+        c.beginPath();c.moveTo(-11,sy*19);
+        c.quadraticCurveTo(0,sy*(21-9*lift),12,sy*16);
+        c.bezierCurveTo(10,sy*23,5,sy*27,0,sy*23);
+        c.quadraticCurveTo(-7,sy*28,-11,sy*19);
+        c.fillStyle='#fff6ce';c.fill();c.strokeStyle='#c48b537d';c.lineWidth=.75;c.stroke();
       }
       c.restore();
     }
-    return function paint(p,bend,flutter=0){
+    return function paint(p,bend,flutter=0,press=0){
       c.clearRect(0,0,360,278);
-      const l=smooth(.26,.88,p+bend*.002),r=smooth(.32,.95,p-bend*.002);
-      const top=unfolded(clamp(p/.74)),bottom=unfolded(smooth(.25,1,p)),rise=smooth(.48,.985,p);
+      const l=smooth(.18,.81,p+bend*.004),r=smooth(.27,.93,p-bend*.004);
+      const top=unfolded(clamp(p/.82*(.21+.79*smooth(0,.27,p))));
+      const bottom=unfolded(smooth(.28,.97,p));
+      const rise=smooth(.46,.97,p),lift=Math.sin(pi*rise);
       lining(smooth(.17,.94,p),l,r);
       wing(-1,l,flutter);wing(1,r,-flutter);
       fold(-1,bottom,-bend*.32,-flutter*.6);
       fold(1,top,bend,flutter);
-      sweet.style.transform=`translate(-50%,${-50-5*Math.sin(pi*rise)}%) rotate(${(1-rise)*-7}deg) scale(${.74+.26*rise+.05*Math.sin(pi*rise)})`;
-      stars.style.transform=`scale(${.7+.3*rise})`;
-      stars.style.opacity=smooth(.61,.98,p);
+      peelSeal(p,bend,flutter,press);
+      sweet.style.transform=`translate(-50%,${-50-6*lift}%) rotate(${(1-rise)*-7+lift*3}deg) scale(${.75+.25*rise+.087*lift})`;
+      stars.style.transform=`scale(${.72+.28*rise})`;
+      stars.style.opacity=smooth(.72,1,p);
     };
   }
   window.PaperWrap={create};

@@ -40,7 +40,7 @@ try {
   await evaluate(`document.querySelector('[data-auth-mode=register]').click();document.querySelector('[name=email]').value=${JSON.stringify(email)};document.querySelector('[name=password]').value='local-test-password';document.querySelector('[name=confirmPassword]').value='local-test-password';document.querySelector('#authForm').requestSubmit();`);
   await until('document.querySelector("#accountScreen").hidden','registration');
   await until('document.querySelector("#accountButton").dataset.status==="synced"','initial sync');
-  await until(`(async()=>{const worker=(await navigator.serviceWorker.getRegistration())?.active;if(!worker)return false;return await new Promise(resolve=>{const channel=new MessageChannel(),timer=setTimeout(()=>resolve(false),500);channel.port1.onmessage=e=>{clearTimeout(timer);resolve(e.data==='box-days-shell-v12')};worker.postMessage('BOX_VERSION',[channel.port2])})})()`,'current service worker');
+  await until(`(async()=>{const worker=(await navigator.serviceWorker.getRegistration())?.active;if(!worker)return false;return await new Promise(resolve=>{const channel=new MessageChannel(),timer=setTimeout(()=>resolve(false),500);channel.port1.onmessage=e=>{clearTimeout(timer);resolve(e.data==='box-days-shell-v13')};worker.postMessage('BOX_VERSION',[channel.port2])})})()`,'current service worker');
   await reload();
   await until('document.querySelector("#accountButton").dataset.status==="synced"','current app after worker update');
   assert.equal(await evaluate('document.querySelector(".today-number strong").textContent'),String(new Date().getDate()));
@@ -136,10 +136,28 @@ try {
   await until('!!document.querySelector("[data-edit]")','unwrap reveal');
   await evaluate(`document.querySelector('[data-replay]').click();document.querySelector('.foil-touch').click()`);
   await until('!!document.querySelector("[data-edit]")','replay reveal');
-  await evaluate(`document.querySelector('[data-edit]').click();const t=document.querySelector('#moodNote');t.value='今天的小事';t.dispatchEvent(new Event('input',{bubbles:true}));document.querySelector('[data-save]').click()`);
+  await evaluate(`document.querySelector('[data-edit]').click()`);
+  assert.equal(await evaluate(`document.querySelectorAll('.mood-editor input[type=range]').length`),1);
+  assert.equal(await evaluate(`document.querySelectorAll('[data-flavor],[data-mood]').length`),0);
+  const setMood=value=>evaluate(`(()=>{
+    const slider=document.querySelector('#softness');
+    slider.value=${value};slider.dispatchEvent(new Event('input',{bubbles:true}));
+    return slider.getAttribute('aria-valuetext');
+  })()`);
+  assert.match(await setMood(0),/很低落.*脆心黑巧克力/);
+  assert.match(await setMood(100),/很开心.*流心白巧克力/);
+  assert.match(await setMood(50),/平静.*柔心牛奶巧克力/);
+  assert.match(await setMood(79),/有点开心/);
+  await evaluate(`const t=document.querySelector('#moodNote');t.value='今天的小事';t.dispatchEvent(new Event('input',{bubbles:true}));document.querySelector('[data-save]').click()`);
   await until('document.querySelector("#accountButton").dataset.status==="synced"','record synced');
   await evaluate(`document.querySelector('[data-nav=memories]').click()`);
   assert.equal(await evaluate('document.querySelectorAll(".memory-entry").length'),1);
+  assert.match(await evaluate('document.querySelector(".memory-entry").innerText'),/有点开心/);
+  assert.deepEqual(await evaluate(`(async()=>{
+    const state=(await(await fetch('/api/state')).json()).state;
+    const {flavor,softness,mood,note}=Object.values(state.records)[0];
+    return [flavor,softness,mood,note];
+  })()`),['white',79,'有点开心','今天的小事'],'sync commits the input, even while the filling is settling');
   await call('Network.emulateNetworkConditions',{offline:true,latency:0,downloadThroughput:0,uploadThroughput:0});
   await evaluate(`document.querySelector('[data-nav=anticipation]').click()`);
   await addWish('离线写下的愿望');
@@ -157,10 +175,11 @@ try {
   await until('!!navigator.serviceWorker.controller','service worker controls the page');
   const cache=await evaluate(`(async()=>{const names=await caches.keys();const reqs=(await Promise.all(names.map(async n=>(await caches.open(n)).keys()))).flat();return {serviceWorker:!!navigator.serviceWorker.controller,apiEntries:reqs.filter(r=>new URL(r.url).pathname.startsWith('/api/')).length}})()`);
   assert.equal(cache.serviceWorker,true);assert.equal(cache.apiEntries,0);
-  assert.equal(await evaluate(`(async()=>{for(const name of ['pencil-box.webp','pencil-bonbons.webp','clover-cloud.webp','silk-ribbon.webp','tea-time.webp','paper-grain.webp'])if(!await caches.match('./assets/'+name))return false;return !!await caches.match('./assets/island.js?v=12') && !!await caches.match('./assets/widget.js?v=12') && !!await caches.match('./ritual.js?v=12') && !!await caches.match('./paper.js?v=12')})()`),true,'pencil art and gesture code work offline');
+  assert.equal(await evaluate(`(async()=>{for(const name of ['pencil-box.webp','pencil-bonbons.webp','clover-cloud.webp','silk-ribbon.webp','tea-time.webp','paper-grain.webp'])if(!await caches.match('./assets/'+name))return false;return !!await caches.match('./assets/island.js?v=13') && !!await caches.match('./assets/widget.js?v=13') && !!await caches.match('./ritual.js?v=13') && !!await caches.match('./paper.js?v=13') && !!await caches.match('./mood.js?v=13')})()`),true,'pencil art and gesture code work offline');
   const shot=await call('Page.captureScreenshot',{format:'png'});
   await writeFile('browser-check.png',Buffer.from(shot.data,'base64'));
   await evaluate(`document.querySelector('[data-nav=calendar]').click();document.querySelector('.date-button.today').click();document.querySelector('[data-edit]').click();document.querySelector('#moodNote').value='账号 A 的未保存草稿'`);
+  assert.equal(await evaluate('document.querySelector("#softness").valueAsNumber'),79,'restore exact mood after reload');
   await evaluate(`(async()=>{await fetch('/api/auth/logout',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});document.dispatchEvent(new Event('visibilitychange'))})()`);
   await until('document.querySelector("#accountScreen").dataset.view==="auth" && !document.querySelector("#accountScreen").hidden','expired session');
   await evaluate(`document.querySelector('[data-auth-mode=register]').click();document.querySelector('[name=email]').value=${JSON.stringify(otherEmail)};document.querySelector('[name=password]').value='local-test-password';document.querySelector('[name=confirmPassword]').value='local-test-password';document.querySelector('#authForm').requestSubmit()`);
